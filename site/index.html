@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Muxbird: run every agent, know who needs you</title>
+  <meta name="description" content="Muxbird is a free, open-source Windows terminal for running many AI coding agents (Claude Code, Codex, Gemini CLI and more) side by side, with a sidebar that shows which one needs you. Under 5 MB, native WebView2, no telemetry.">
+  <meta name="theme-color" content="#0b0b0c">
+  <meta property="og:title" content="Muxbird: run every agent, know who needs you">
+  <meta property="og:description" content="A free, open-source Windows terminal for many AI coding agents, side by side.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="logo-mark.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="logo-mark.svg" alt="" width="34" height="34">Muxbird</a>
+    <nav class="main" aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#download">Download</a>
+      <a href="#about">About</a>
+      <a href="https://github.com/007shreehari/muxbird">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <span class="label"><b>Muxbird</b> &nbsp;/&nbsp; for Windows</span>
+    <h1>Run every agent. Know who <em>needs you.</em></h1>
+    <p class="lede">A Windows terminal for running many AI coding agents side by side. A sidebar shows which one is working, which one is waiting for you, and which one has finished.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/007shreehari/muxbird/releases/latest/download/Muxbird-setup.exe">Download for Windows</a>
+      <a class="btn ghost" href="https://github.com/007shreehari/muxbird/releases/latest/download/Muxbird-portable.zip">Portable ZIP</a>
+      <a href="https://github.com/007shreehari/muxbird">View on GitHub</a>
+    </div>
+    <p class="meta">Free and open source (MIT) &middot; Windows 10 and 11 &middot; under 5 MB &middot; no account, no telemetry</p>
+
+    <figure class="shot">
+      <img src="demo.gif" width="1000" height="283" alt="Three coding agents in three workspaces. One asks for permission: its sidebar entry turns amber, the agent list shows it first, a keystroke jumps to it, and the finished ones turn green.">
+      <figcaption>Three agents, one window. The one that is waiting comes first. (The agent output in this demo is simulated.)</figcaption>
+    </figure>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <span class="label"><b>01</b> &nbsp;/&nbsp; Features</span>
+      <h2>Built for running several agents at once</h2>
+      <p class="sub">Muxbird doesn't replace your agents. It gives them a place to live and tells you when one of them needs a human.</p>
+      <div class="cards">
+        <article class="card"><span class="n">01</span><h3>Know who needs you</h3><p>A vertical sidebar with a status dot per agent, unread badges, Windows notifications, and one shortcut that opens a list of every agent with the waiting ones first.</p></article>
+        <article class="card"><span class="n">02</span><h3>Every agent, any shell</h3><p>Claude Code, Codex, Gemini CLI, Qwen Code, Aider, Copilot CLI, Cursor CLI, OpenCode, Amp and Goose are recognised in PowerShell, Command Prompt, Git Bash or WSL. Sessions resume after a restart.</p></article>
+        <article class="card"><span class="n">03</span><h3>Parallel agents on git worktrees</h3><p><code>mb spawn 3 claude "fix the flaky test"</code> gives each agent its own worktree, side by side. A review tab shows each diff; you merge the one you like.</p></article>
+        <article class="card"><span class="n">04</span><h3>Alerts on your phone</h3><p>Optional: when an agent waits and you are away, a short message reaches your phone through the free ntfy app. Off by default; you see exactly what is sent.</p></article>
+        <article class="card"><span class="n">05</span><h3>A browser and a CLI built in</h3><p>Open localhost links beside your terminal, and drive everything from scripts with <code>mb</code>: panes, tabs, notifications, status, even the browser. cmux scripts work too.</p></article>
+        <article class="card"><span class="n">06</span><h3>Private and small</h3><p>No telemetry and no account. Native WebView2 instead of Electron, so the download is under 5 MB. A portable ZIP keeps all its data in one folder.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="wrap">
+      <span class="label"><b>02</b> &nbsp;/&nbsp; Download</span>
+      <h2>Pick how you like to install</h2>
+      <p class="sub">Every release has checksums, and updates are signed. The installer checks for a new version only when you ask (or if you turn it on).</p>
+      <div class="dl">
+        <div class="card">
+          <h3>Installer</h3>
+          <p>Per-user, no admin rights. Adds Muxbird to the Start menu and an "Open in Muxbird" item to Explorer.</p>
+          <a class="btn primary" href="https://github.com/007shreehari/muxbird/releases/latest/download/Muxbird-setup.exe">Muxbird-setup.exe</a>
+        </div>
+        <div class="card">
+          <h3>Portable ZIP</h3>
+          <p>Unzip anywhere, even a USB stick. Settings and sessions stay in a <code>data</code> folder next to the program, and nothing is written to AppData.</p>
+          <a class="btn ghost" href="https://github.com/007shreehari/muxbird/releases/latest/download/Muxbird-portable.zip">Muxbird-portable.zip</a>
+        </div>
+        <div class="card">
+          <h3>winget</h3>
+          <p>From a terminal, once the package is accepted:</p>
+          <pre>winget install Muxbird.Muxbird</pre>
+        </div>
+        <div class="card">
+          <h3>Scoop</h3>
+          <p>The portable build, kept up to date by Scoop:</p>
+          <pre>scoop bucket add muxbird https://github.com/007shreehari/muxbird
+scoop install muxbird</pre>
+        </div>
+      </div>
+      <p class="fine">Windows may show "Windows protected your PC" the first time you run a new download, because the installer is not yet signed with a paid certificate. Choose "More info", then "Run anyway". You can compare the file with <a href="https://github.com/007shreehari/muxbird/releases/latest">SHA256SUMS.txt</a> on the release page first.</p>
+    </div>
+  </section>
+
+  <section id="about">
+    <div class="wrap">
+      <span class="label"><b>03</b> &nbsp;/&nbsp; About</span>
+      <p class="note">Muxbird is a hobby project by an independent developer, built out of curiosity. It's free and open source. Updates and fixes come when I have time, so please be patient.</p>
+      <p class="small">Inspired by <a href="https://github.com/manaflow-ai/cmux">cmux</a>, a macOS app; Muxbird brings its layout and workflow to Windows. Not affiliated with cmux or wmux. The code is original and MIT-licensed. If it helps you, you can <a href="https://github.com/sponsors/007shreehari">support it</a>.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Muxbird &middot; MIT licence &middot; no cookies, no trackers</span>
+    <span class="links">
+      <a href="https://github.com/007shreehari/muxbird">GitHub</a>
+      <a href="https://github.com/007shreehari/muxbird#readme">Docs</a>
+      <a href="https://github.com/007shreehari/muxbird/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/sponsors/007shreehari">Donate</a>
+      <a href="https://github.com/007shreehari/muxbird/blob/main/PRIVACY.md">Privacy</a>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>

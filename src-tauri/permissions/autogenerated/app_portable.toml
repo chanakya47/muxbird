@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-portable"
+description = "Enables the app_portable command without any pre-configured scope."
+commands.allow = ["app_portable"]
+
+[[permission]]
+identifier = "deny-app-portable"
+description = "Denies the app_portable command without any pre-configured scope."
+commands.deny = ["app_portable"]

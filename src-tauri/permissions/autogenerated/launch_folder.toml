@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-launch-folder"
+description = "Enables the launch_folder command without any pre-configured scope."
+commands.allow = ["launch_folder"]
+
+[[permission]]
+identifier = "deny-launch-folder"
+description = "Denies the launch_folder command without any pre-configured scope."
+commands.deny = ["launch_folder"]
