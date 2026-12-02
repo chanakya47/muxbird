@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-path-is-dir"
+description = "Enables the path_is_dir command without any pre-configured scope."
+commands.allow = ["path_is_dir"]
+
+[[permission]]
+identifier = "deny-path-is-dir"
+description = "Denies the path_is_dir command without any pre-configured scope."
+commands.deny = ["path_is_dir"]

@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Muxbird: every agent in one window, know which one needs you</title>
+  <meta name="description" content="Muxbird is a free, open-source Windows terminal for running many AI coding agents (Claude Code, Codex, Gemini CLI and more) side by side, with a sidebar that shows which one needs you. Under 5 MB, native WebView2, no telemetry.">
+  <meta name="theme-color" content="#0b0b0c">
+  <meta property="og:title" content="Muxbird: every agent in one window">
+  <meta property="og:description" content="A free, open-source Windows terminal for many AI coding agents, side by side. Know which one needs you.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="logo-mark.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+<!--@header-->
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="index.html#top"><img src="logo-mark.svg" alt="" width="32" height="32"><span>Muxbird</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav id="nav" class="main" aria-label="Main">
+      <a href="index.html#features">Features</a>
+      <a href="index.html#agents">Agents</a>
+      <a href="docs/index.html">Docs</a>
+      <a href="index.html#compare">Compare</a>
+      <a href="index.html#install">Install</a>
+      <a href="index.html#faq">FAQ</a>
+      <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+      <a class="btn primary small" href="https://github.com/Chanakya47/muxbird/releases/latest/download/Muxbird-setup.exe">Download</a>
+    </nav>
+  </div>
+</header>
+<!--@/header-->
+
+<main id="main">
+  <!-- ============ 1. hero (animated scene) ============ -->
+  <section class="hero" id="top">
+    <div class="wrap">
+      <p class="label"><b>Muxbird</b> &nbsp;/&nbsp; for Windows</p>
+      <h1>Every agent in one window.<br><em>Know which one needs you.</em></h1>
+      <p class="lede">Muxbird is a terminal for running many AI coding agents side by side. Its sidebar shows which one is working, which one is waiting for a human, and which one is done.</p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/Chanakya47/muxbird/releases/latest/download/Muxbird-setup.exe">Download for Windows</a>
+        <a class="btn ghost" href="https://github.com/Chanakya47/muxbird">View on GitHub</a>
+        <button class="btn text js-only" type="button" data-open="demo">&#9654; Watch the real demo</button>
+      </div>
+      <ul class="meta" aria-label="Facts">
+        <li>Free &amp; open source (MIT)</li><li>Windows 10 / 11, x64</li><li>Version <!--@ver-->1.6.1<!--@/ver--></li><li>Under 5 MB</li><li>No account, no telemetry</li>
+      </ul>
+      <p class="fine">Windows may say &ldquo;Windows protected your PC&rdquo; on a new download: Muxbird is not signed with a paid certificate yet. <a href="#faq">Why, and what to do</a>.</p>
+    </div>
+
+    <div class="wrap shot-wrap">
+      <div class="glow" aria-hidden="true"></div>
+      <div class="win hero-win scene" id="hero" data-scene data-t="300,3200,3700,6600,7300,8800,9600" data-loop="14500" data-static="3" data-hover-pause role="img" aria-label="Animation of the Muxbird window: three agents work in three panes. One stops to ask permission, its pane glows amber, its sidebar dot turns amber and a notification slides in. A keyboard shortcut jumps to that pane, the agent is answered and goes back to work.">
+        <div class="win-bar" aria-hidden="true"><i></i><i></i><i></i><span>Muxbird &mdash; shop</span></div>
+        <div class="toast" aria-hidden="true"><b>Claude Code needs you</b><span>shop &middot; Allow editing src/cart.ts?</span></div>
+        <div class="win-body" aria-hidden="true">
+          <aside class="side">
+            <p class="side-h">WORKSPACES</p>
+            <div class="ws on"><b>shop</b><small><span class="dot working sdot"></span><span class="sta">3 agents working</span><span class="stw">Claude waiting</span><span class="stb">Claude working</span></small><em class="badge">1</em></div>
+            <div class="ws"><b>blog</b><small><span class="dot working"></span>Codex &middot; working</small><em>2</em></div>
+            <div class="ws"><b>infra</b><small><span class="dot done"></span>Gemini CLI &middot; done</small><em>3</em></div>
+          </aside>
+          <div class="panes3">
+            <div class="pane pA">
+              <div class="tabs"><span class="tab on"><span class="tdot"></span>claude</span><span class="tab">Review</span><span class="tab plus">+</span></div>
+              <pre class="term"><span class="ln"><span class="m">~/shop</span> <span class="a">&gt;</span> claude</span><span class="ln"><span class="m">&#9679;</span> Fixing the cart total</span><span class="ln"><span class="m">&#9679;</span> Reading <span class="b">src/cart.ts</span></span><span class="wait-block"><span class="ln">&nbsp;</span><span class="ln"><span class="w">Allow editing src/cart.ts?</span></span><span class="ln">  <span class="a">&#10095;</span> Yes</span><span class="ln">    Yes, and don't ask again</span><span class="ln">    No</span><span class="ln"><span class="m">Waiting for you&hellip;</span></span></span><span class="resume-block"><span class="ln">&nbsp;</span><span class="ln"><span class="a">&#10095;</span> Yes</span><span class="ln"><span class="m">&#9679;</span> Editing <span class="b">src/cart.ts</span></span><span class="ln"><span class="g">&#10003;</span> total now includes tax</span><span class="ln"><span class="m">&#9679;</span> Running the tests&hellip;</span></span></pre>
+            </div>
+            <div class="pane pB focus">
+              <div class="tabs"><span class="tab on"><span class="tdot"></span>codex</span><span class="tab plus">+</span></div>
+              <pre class="term"><span class="ln"><span class="m">~/shop</span> <span class="a">&gt;</span> codex</span><span class="ln"><span class="m">&#9679;</span> Writing cart tests</span><span class="ln"><span class="g">&#10003;</span> cart.spec.ts</span><span class="ln"><span class="g">&#10003;</span> 38 passed</span></pre>
+            </div>
+            <div class="pane pC">
+              <div class="tabs"><span class="tab on"><span class="tdot"></span>gemini</span><span class="tab plus">+</span></div>
+              <pre class="term"><span class="ln"><span class="m">~/shop</span> <span class="a">&gt;</span> gemini</span><span class="ln"><span class="m">&#9679;</span> Updating the README</span><span class="ln"><span class="g">&#10003;</span> docs/setup.md</span><span class="ln"><span class="b">&hellip;</span> docs/usage.md</span></pre>
+            </div>
+          </div>
+        </div>
+        <div class="hero-keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>U</kbd></div>
+      </div>
+      <p class="caption">An animation drawn in HTML and CSS, not a recording. Press the shortcut and Muxbird jumps to the agent that needs you.</p>
+    </div>
+  </section>
+
+  <!-- ============ 2. the problem ============ -->
+  <section class="sect tight" id="problem">
+    <div class="wrap">
+      <p class="label"><b>01</b> &nbsp;/&nbsp; The problem</p>
+      <p class="prob-line">You start four agents. Ten minutes later, one of them has been <em>waiting for your answer</em> for nine of them.</p>
+      <div class="prob-lines">
+        <p>Nothing is broken. Every terminal looks the same from the outside, so you check them one by one, or you don't, and an agent sits idle with a question on its screen.</p>
+        <p>Muxbird gives every agent a status you can see without opening it.</p>
+      </div>
+      <div class="prob-grid scene prob" data-scene data-t="200,2000,4800" data-static="3" data-once>
+        <div class="prob-card">
+          <h3>Four terminal tabs</h3>
+          <div class="tabs4" aria-hidden="true"><span>claude</span><span>claude</span><span>codex</span><span>claude</span></div>
+          <p class="qmark" aria-hidden="true">?</p>
+          <p class="qcap">Which one is waiting for you?</p>
+        </div>
+        <div class="prob-card">
+          <h3>The same four, in Muxbird</h3>
+          <div class="mini-side" aria-hidden="true">
+            <div><span class="dot working"></span><b>api-server</b><em>working</em></div>
+            <div class="need"><span class="dot waiting"></span><b>shop</b><em>needs you</em></div>
+            <div><span class="dot done"></span><b>docs</b><em>done</em></div>
+            <div><span class="dot working"></span><b>infra</b><em>working</em></div>
+          </div>
+          <p class="qcap">One look. The waiting one is amber.</p>
+        </div>
+        <button class="replay js-only" type="button" data-replay>Replay</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. how it works ============ -->
+  <section class="sect" id="how">
+    <div class="wrap">
+      <p class="label"><b>02</b> &nbsp;/&nbsp; How it works</p>
+      <h2>Four steps, no new habits</h2>
+      <p class="sub">You keep using your agents exactly as you do now. Muxbird sits around them and listens.</p>
+      <ol class="steps">
+        <li class="step reveal"><span class="sn">1</span><h3>Open your projects</h3><p>Each project is a workspace in the sidebar, with its own panes and tabs. Open a folder and you're in.</p></li>
+        <li class="step reveal"><span class="sn">2</span><h3>Run any agent</h3><p>Start Claude Code, Codex, Gemini CLI or anything else in a pane, the same command you'd type anywhere.</p></li>
+        <li class="step reveal"><span class="sn">3</span><h3>Muxbird hears it</h3><p>From the agent's hook, a terminal notification, or the process itself, it learns when one is working, waiting or done.</p></li>
+        <li class="step reveal"><span class="sn">4</span><h3>Jump, answer, move on</h3><p>One shortcut takes you to whoever is waiting. Answer, and the sidebar goes back to calm.</p></li>
+      </ol>
+      <div class="flow" data-anim role="img" aria-label="Diagram: the agent reports to Muxbird through a hook, a terminal notification or the mb command; Muxbird shows it in the sidebar, as a notification and, if you choose, on your phone.">
+        <div class="node">Agent<small>Claude, Codex, Gemini, Aider&hellip;</small></div>
+        <div class="link"><i class="pkt"></i></div>
+        <div class="node">Hook, OSC or <code>mb</code><small>how it tells Muxbird</small></div>
+        <div class="link l2"><i class="pkt"></i></div>
+        <div class="node hub">Muxbird<small>keeps the state</small></div>
+        <div class="outs">
+          <div class="o"><div class="link"><i class="pkt"></i></div><div class="node">Sidebar<small>dot + badge</small></div></div>
+          <div class="o"><div class="link"><i class="pkt"></i></div><div class="node">Notification<small>Windows toast</small></div></div>
+          <div class="o"><div class="link"><i class="pkt"></i></div><div class="node">Phone<small>optional, ntfy</small></div></div>
+        </div>
+      </div>
+      <p class="flow-cap">Everything stays on your PC unless you turn on phone alerts.</p>
+    </div>
+  </section>
+
+  <!-- ============ 4. agents ============ -->
+  <section id="agents" class="sect">
+    <div class="wrap">
+      <p class="label"><b>03</b> &nbsp;/&nbsp; Agents</p>
+      <h2>Bring the agents you already use</h2>
+      <p class="sub">Muxbird doesn't include a model and doesn't replace your tools. It gives them a place to live. <a href="docs/agents.html">What it does for each one</a>.</p>
+      <div class="agent-groups">
+        <div class="group">
+          <h3>Hooked up</h3>
+          <p class="g-note">State, &ldquo;needs you&rdquo; notifications and resume after a restart. <code>mb install-hooks</code> sets it up, after you say yes.</p>
+          <ul class="tiles">
+            <li><span class="mono c1">Cl</span>Claude Code</li>
+            <li><span class="mono c2">Cx</span>Codex</li>
+            <li><span class="mono c3">Ge</span>Gemini CLI</li>
+            <li><span class="mono c4">Ai</span>Aider</li>
+          </ul>
+        </div>
+        <div class="group">
+          <h3>Recognised</h3>
+          <p class="g-note">Spotted by the process that runs in the pane, with a live state. Most are resumed after a restart too.</p>
+          <ul class="tiles">
+            <li><span class="mono c5">Qw</span>Qwen Code</li>
+            <li><span class="mono c6">Cp</span>Copilot CLI</li>
+            <li><span class="mono c7">Cu</span>Cursor CLI</li>
+            <li><span class="mono c8">Oc</span>OpenCode</li>
+            <li><span class="mono c9">Am</span>Amp</li>
+            <li><span class="mono c10">Go</span>Goose</li>
+          </ul>
+        </div>
+      </div>
+      <p class="fine center">Any other command-line tool runs in a pane as usual. The tiles are letters, not vendor logos; the names belong to their owners.</p>
+    </div>
+  </section>
+
+  <!-- ============ 5. feature deep-dives ============ -->
+  <section id="features" class="sect">
+    <div class="wrap">
+      <p class="label"><b>04</b> &nbsp;/&nbsp; Features</p>
+      <h2>What it does, one thing at a time</h2>
+      <p class="sub">Each animation plays when you scroll to it. The little Replay button runs it again.</p>
+    </div>
+
+    <div class="wrap row reveal">
+      <div class="copy">
+        <p class="num">01 / Attention</p>
+        <h3>One list, waiting agents first</h3>
+        <p>Every agent has a status dot in the sidebar: blue while it works, amber when it needs a human, green when it is done. An unread badge counts what you haven't seen, and a Windows notification fires when an agent starts waiting.</p>
+        <p>The agent list collects every agent in every workspace and sorts the waiting ones to the top. Press Enter and you are in the right pane, with the question on screen. With six agents running, this replaces a lot of tab-hunting.</p>
+        <p class="how"><b>How to</b> <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>A</kbd> opens the list; <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>U</kbd> jumps straight to the oldest agent that needs you.</p>
+      </div>
+      <div class="mock scene" data-scene data-t="600,1800,3200" data-once>
+        <button class="replay js-only" type="button" data-replay>Replay</button>
+        <div class="card-m nav-s">
+          <p class="m-h">Agents <span class="mono-s">3</span></p>
+          <div class="nav-anim" aria-hidden="true">
+            <div class="nrow r-cx"><span class="dot working"></span><b>Codex</b><span>web-app</span><em>working</em></div>
+            <div class="nrow r-ge"><span class="dot done"></span><b>Gemini CLI</b><span>docs</span><em>done</em></div>
+            <div class="nrow r-cl"><span class="dot working"></span><b>Claude Code</b><span>api-server</span><em><span class="wk">working</span><span class="wt">waiting for you</span></em></div>
+          </div>
+          <p class="m-f"><kbd>Enter</kbd> jump &nbsp; <kbd>Esc</kbd> close</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap row flip reveal">
+      <div class="copy">
+        <p class="num">02 / Away from the desk</p>
+        <h3>A nudge on your phone</h3>
+        <p>Agents don't wait politely for you to come back from lunch. If you switch phone alerts on, a short message reaches your phone through the free ntfy app, but only while you are away from Muxbird, and at most one per terminal every two minutes.</p>
+        <p>It's off by default. Settings shows a QR code to subscribe, and spells out exactly what is sent: the agent, the workspace and the chat name. The message text goes only if you allow it. The topic is a long random name, so treat it like a password.</p>
+        <p class="how"><b>How to</b> Settings &rarr; Notifications &rarr; Phone alerts. <a href="docs/phone-alerts.html">Details</a>.</p>
+      </div>
+      <div class="mock scene" data-scene data-t="500,2200,3600" data-once>
+        <button class="replay js-only" type="button" data-replay>Replay</button>
+        <div class="phone phone-s">
+          <p class="p-time">9:41</p>
+          <div class="notif notif-p"><span class="app">ntfy &middot; muxbird</span><b>Claude Code needs you</b><span>shop</span></div>
+          <div class="notif notif-p n2"><span class="app">ntfy &middot; muxbird</span><b>Codex needs you</b><span>blog</span></div>
+          <p class="p-note">Sent only while you are away from Muxbird.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap row reveal">
+      <div class="copy">
+        <p class="num">03 / Browser</p>
+        <h3>A browser beside the terminal</h3>
+        <p>When a dev server prints <code>localhost:5173</code>, clicking the link opens it in a tab next to the terminal instead of a separate window. It has an address bar, back and forward, zoom and developer tools, and it keeps its own profile, so logins survive a restart.</p>
+        <p>It is scriptable. <code>mb browser</code> can navigate, click, type, wait, take a snapshot of the page's structure or a screenshot, so an agent can open the app it just built and look at it. Pages in this browser cannot call any Muxbird command.</p>
+        <p class="how"><b>How to</b> <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>L</kbd> opens a browser tab. <a href="docs/browser.html">Browser automation</a>.</p>
+      </div>
+      <div class="mock scene browser-s" data-scene data-t="400,1500,2600,3800,4400" data-once>
+        <button class="replay js-only" type="button" data-replay>Replay</button>
+        <div class="card-m">
+          <div class="fake-addr"><span>&#8592;</span><span>&#8594;</span><span class="url">localhost:5173/login</span></div>
+          <div class="fake-page" aria-hidden="true">
+            <div class="fake-login"><div class="fake-input"></div><div class="fake-btn">Sign in</div></div>
+            <div class="fake-ok">&#10003; Signed in</div>
+            <i class="fake-cursor"></i>
+          </div>
+          <pre class="term small" aria-label="Commands typed in the terminal"><span class="ty-w" data-at="1"><span class="a">&gt;</span> <span class="ty" data-type="mb browser snapshot" data-at="1"></span></span>
+<span class="reveal-line" data-at="2"><span class="m">button "Sign in"   @e4</span></span>
+<span class="ty-w" data-at="3"><span class="a">&gt;</span> <span class="ty" data-type="mb browser click @e4" data-at="3"></span></span>
+<span class="reveal-line" data-at="5"><span class="g">ok</span></span></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap row flip reveal">
+      <div class="copy">
+        <p class="num">04 / Layout</p>
+        <h3>Splits and tabs, the way you think</h3>
+        <p>Split any pane right or down as often as you like, in any mix. Each pane keeps its own tabs for terminals and browser pages. Drag a tab to another pane, zoom one pane to fill the window for a moment, or equalize all of them when the layout gets lopsided.</p>
+        <p>Every workspace remembers its own layout, folders and tab names, so switching projects is a single keypress and nothing is rearranged behind your back.</p>
+        <p class="how"><b>How to</b> <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>D</kbd> splits right, <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>E</kbd> splits down, <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>Enter</kbd> zooms the pane.</p>
+      </div>
+      <div class="mock scene" data-scene data-t="700,2200" data-once>
+        <button class="replay js-only" type="button" data-replay>Replay</button>
+        <div class="lay" aria-hidden="true">
+          <div class="lp l1"><span class="tag">claude</span></div>
+          <div class="lp l2"><span class="tag">tests</span></div>
+          <div class="lp l3"><span class="tag">localhost:5173</span></div>
+          <div class="keycap k1"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>D</kbd></div>
+          <div class="keycap k2"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>E</kbd></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap row reveal">
+      <div class="copy">
+        <p class="num">05 / Parallel</p>
+        <h3>Try three fixes at once</h3>
+        <p><code>mb spawn</code> creates a git worktree for each agent, opens them side by side in a new workspace and types your prompt into each. The agents can't step on each other's files, so you can ask three of them to fix the same bug and compare.</p>
+        <p>A Review tab shows each worktree's diff against its base. Pick the one you like and Muxbird shows the git commands before it merges; if there is a conflict it stops and tells you. Clean up the others with one click. Claude Code and Codex ask to trust each new folder the first time, and you answer in the pane: Muxbird never answers an agent's prompts for you.</p>
+        <p class="how"><b>How to</b> <code>mb spawn 3 claude "fix the flaky test"</code>, or the palette: Spawn agents on git worktrees.</p>
+      </div>
+      <div class="mock scene spawn-s" data-scene data-t="400,1800,2300,3100,3600,4100,4800" data-once>
+        <button class="replay js-only" type="button" data-replay>Replay</button>
+        <div class="card-m">
+          <pre class="term small"><span class="ty-w" data-at="1"><span class="a">&gt;</span> <span class="ty" data-type='mb spawn 2 claude "fix the flaky test"' data-at="1"></span></span></pre>
+          <div class="wt-rows" aria-hidden="true">
+            <div class="wt-row reveal-line" data-at="2"><span class="dot working"></span><span>t1/1 &middot; worktree created</span><span class="mono-s">claude</span></div>
+            <div class="wt-row reveal-line" data-at="3"><span class="dot working"></span><span>t1/2 &middot; worktree created</span><span class="mono-s">claude</span></div>
+          </div>
+          <div class="diff" aria-hidden="true">
+            <p class="d-h">t1/1 &middot; src/retry.ts</p>
+            <p class="del reveal-line" data-at="4">- await sleep(100);</p>
+            <p class="add reveal-line" data-at="5">+ await sleep(backoff(attempt));</p>
+            <p class="add reveal-line" data-at="5">+ if (attempt &gt; MAX) throw err;</p>
+          </div>
+          <p class="m-f pillrow"><span class="pill lime">Merge this one</span> <span class="pill">Clean up the others</span></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap row flip reveal">
+      <div class="copy">
+        <p class="num">06 / Restore</p>
+        <h3>Close it. Come back to where you were.</h3>
+        <p>Layout, folders, scrollback, browser pages and the window position come back after a restart, and agents that have a resume command are resumed for you: it types <code>claude --resume</code> (or the right command for that agent) into the pane. Muxbird shows a &ldquo;restored&rdquo; line so you can tell old output from new.</p>
+        <p>Be clear-eyed about the limit: running processes don't survive a restart. A dev server or a long build is gone, and shells start fresh. Muxbird restores what it can and doesn't pretend about the rest.</p>
+        <p class="how"><b>How to</b> automatic at start; <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>O</kbd> reopens the previous session on demand.</p>
+      </div>
+      <div class="mock scene restore-s" data-scene data-t="500,1700,3300,4200" data-once>
+        <button class="replay js-only" type="button" data-replay>Replay</button>
+        <div class="card-m">
+          <div class="dim" aria-hidden="true"><span class="lbl1">Closing Muxbird&hellip;</span><span class="lbl2">Starting again&hellip;</span></div>
+          <pre class="term small"><span class="m">PS C:\work\api&gt;</span> npm test
+<span class="g">&#10003;</span> 41 passed
+<span class="reveal-line" data-at="3"><span class="m">&#9472;&#9472; restored 1/12/2026, 9:18 pm &#9472;&#9472;</span></span>
+<span class="reveal-line" data-at="3"><span class="m">PS C:\work\api&gt;</span> <span class="ty" data-type="claude --resume" data-at="4"></span></span></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap row reveal">
+      <div class="copy">
+        <p class="num">07 / Notifications</p>
+        <h3>Anything can ask for your attention</h3>
+        <p>Muxbird understands the standard terminal notification sequences (OSC 9, 99 and 777), so any program that can print an escape code can call you: a long build, a test run, a script. <code>mb notify</code> does the same from the command line.</p>
+        <p>A notification puts a ring around the pane, a badge on the workspace, a Windows toast, a taskbar badge and a tray icon, and collects in a panel you can scroll later. It never steals focus from what you're typing.</p>
+        <p class="how"><b>How to</b> <code>mb notify "Build finished" --title web</code>. <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>I</kbd> shows the panel.</p>
+      </div>
+      <div class="mock scene" data-scene data-t="400,2600,3600" data-once>
+        <button class="replay js-only" type="button" data-replay>Replay</button>
+        <div class="card-m notif-s">
+          <pre class="term small"><span class="ty-w" data-at="1"><span class="a">&gt;</span> <span class="ty" data-type='mb notify "Build finished" --title web' data-at="1"></span></span></pre>
+          <div aria-hidden="true">
+            <div class="ms-row"><span class="dot waiting"></span><b>web</b><em class="badge">1</em></div>
+            <div class="tray">&#128276; Windows toast &middot; tray icon &middot; taskbar badge</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap row flip reveal">
+      <div class="copy">
+        <p class="num">08 / Usage</p>
+        <h3>What are the agents costing?</h3>
+        <p>Muxbird reads the session files that Claude Code and Codex already write to your disk (read only, nothing is sent anywhere) and adds up the tokens per agent. It multiplies by a price table you can edit and shows an estimated cost next to each agent.</p>
+        <p>It's an estimate at list prices. A subscription is billed differently, and prices change, which is why the table lives in your settings file rather than in the app.</p>
+        <p class="how"><b>How to</b> <code>mb usage</code>, or the agent list. Prices: <code>usage.prices</code> in <code>muxbird.json</code>.</p>
+      </div>
+      <div class="mock scene usage-s" data-scene data-t="400" data-once>
+        <button class="replay js-only" type="button" data-replay>Replay</button>
+        <div class="card-m">
+          <p class="m-h">Usage <span class="mono-s">this session</span></p>
+          <ul class="usage">
+            <li><b>Claude Code</b><span class="meter"><i class="w70"></i></span><em><span class="num" data-count="1.2" data-dec="1" data-at="1">1.2</span>M tokens &middot; about $<span class="num" data-count="4.8" data-dec="2" data-at="1">4.80</span></em></li>
+            <li><b>Codex</b><span class="meter"><i class="w40"></i></span><em><span class="num" data-count="640" data-dec="0" data-at="1">640</span>K tokens &middot; about $<span class="num" data-count="1.9" data-dec="2" data-at="1">1.90</span></em></li>
+          </ul>
+          <p class="m-f">Estimates, not a bill. Example numbers.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap row reveal">
+      <div class="copy">
+        <p class="num">09 / Consent</p>
+        <h3>It asks before it touches anything</h3>
+        <p>To know when Claude Code is waiting, Muxbird needs a hook in Claude's settings file. It never edits another program's settings quietly. It shows what it will add, makes a backup next to the file, and does it only when you press Allow.</p>
+        <p>Declining changes nothing and the app still works; it just falls back to watching the terminal. <code>mb uninstall-hooks</code> removes exactly what was added and nothing else, so your own hooks are left alone.</p>
+        <p class="how"><b>How to</b> <code>mb install-hooks claude</code> (or the prompt in the app), <code>mb hooks-status</code> to see what's set up.</p>
+      </div>
+      <div class="mock scene consent-s" data-scene data-t="600,1800,2600" data-once>
+        <button class="replay js-only" type="button" data-replay>Replay</button>
+        <div class="card-m">
+          <p class="m-h ask">Add &ldquo;needs you&rdquo; hooks?</p>
+          <p class="m-p ask">Muxbird will add its hook entries to <code>~/.claude/settings.json</code>. A backup is saved next to it first.</p>
+          <p class="m-f"><span class="pill lime">Allow</span> <span class="pill">Decline</span></p>
+          <p class="done-note">&#10003; Backup saved. Hooks added. Nothing else was changed.</p>
+          <i class="ptr"></i>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap row flip reveal">
+      <div class="copy">
+        <p class="num">10 / Shells</p>
+        <h3>Your shell, not ours</h3>
+        <p>PowerShell, Command Prompt, Git Bash and WSL all work. Muxbird follows the current folder in each of them, so a new split or tab opens where you already are. Pick a default shell in the settings or choose one per tab.</p>
+        <p>WSL support follows the Windows Terminal conventions. It has not been tried on every distribution, so please say if one misbehaves.</p>
+        <p class="how"><b>How to</b> Settings &rarr; General &rarr; Shell, or the <code>terminal.shell</code> key.</p>
+      </div>
+      <div class="mock scene chips-s" data-scene data-t="400,1500,2600,3700" data-once>
+        <button class="replay js-only" type="button" data-replay>Replay</button>
+        <div class="chips"><span class="chip c1">PowerShell</span><span class="chip c2">Command Prompt</span><span class="chip c3">Git Bash</span><span class="chip c4">WSL</span></div>
+        <p class="cwd" aria-hidden="true"><span class="w0">pick a shell &rarr;</span><span class="w1">PS C:\work\api&gt;</span><span class="w2">C:\work\api&gt;</span><span class="w3">~/work/api $</span><span class="w4">user@pc:/mnt/c/work/api$</span></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. interactive demo ============ -->
+  <section id="try" class="sect">
+    <div class="wrap">
+      <p class="label"><b>05</b> &nbsp;/&nbsp; Try it</p>
+      <h2>Click around a tiny Muxbird</h2>
+      <p class="sub">This is a toy made of HTML, not the app. Click a workspace to switch. Click the demo, then press <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>A</kbd> to open the agent list (or use the button).</p>
+      <div class="demo-box">
+        <div class="demo-win" id="demo-win" tabindex="0" aria-label="Interactive Muxbird demo">
+          <div class="win-bar"><i></i><i></i><i></i><span id="dm-title">Muxbird &mdash; shop</span></div>
+          <div class="dm-body">
+            <div class="dm-side" role="group" aria-label="Workspaces">
+              <button class="dm-ws" type="button" data-ws="shop" aria-pressed="true"><b>shop</b><small><span class="dot waiting"></span>Claude Code &middot; waiting</small></button>
+              <button class="dm-ws" type="button" data-ws="blog" aria-pressed="false"><b>blog</b><small><span class="dot working"></span>Codex &middot; working</small></button>
+              <button class="dm-ws" type="button" data-ws="infra" aria-pressed="false"><b>infra</b><small><span class="dot done"></span>Gemini CLI &middot; done</small></button>
+            </div>
+            <div class="dm-main">
+              <div class="dm-pane on" data-pane="shop"><div class="tabs"><span class="tab on"><span class="tdot"></span>claude</span></div><pre class="term"><span class="m">~/shop</span> <span class="a">&gt;</span> claude
+<span class="m">&#9679;</span> Fixing the cart total
+<span class="w">Allow editing src/cart.ts?</span>
+  <span class="a">&#10095;</span> Yes
+    No
+<span class="m">Waiting for you&hellip;</span></pre></div>
+              <div class="dm-pane" data-pane="blog"><div class="tabs"><span class="tab on"><span class="tdot"></span>codex</span></div><pre class="term"><span class="m">~/blog</span> <span class="a">&gt;</span> codex
+<span class="m">&#9679;</span> Drafting the release post
+<span class="g">&#10003;</span> intro.md
+<span class="b">&hellip;</span> changelog.md</pre></div>
+              <div class="dm-pane" data-pane="infra"><div class="tabs"><span class="tab on"><span class="tdot"></span>gemini</span></div><pre class="term"><span class="m">~/infra</span> <span class="a">&gt;</span> gemini
+<span class="g">&#10003;</span> Terraform plan reviewed
+<span class="g">&#10003;</span> Done. 3 files changed.</pre></div>
+            </div>
+          </div>
+          <div class="dm-nav" id="dm-nav" role="dialog" aria-label="Agents: who needs you">
+            <div class="card-m">
+              <p class="m-h">Agents: who needs you <span class="mono-s">Esc to close</span></p>
+              <ul class="nl">
+                <li><button type="button" class="hl" data-go="shop"><span class="dot waiting"></span><b>Claude Code</b><span>shop</span><em>waiting for you</em></button></li>
+                <li><button type="button" data-go="blog"><span class="dot working"></span><b>Codex</b><span>blog</span><em>working</em></button></li>
+                <li><button type="button" data-go="infra"><span class="dot done"></span><b>Gemini CLI</b><span>infra</span><em>done</em></button></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="dm-hint"><span>Tip: the list always puts the agent that needs you first.</span><button class="btn ghost small js-only" type="button" id="dm-open">Open the agent list</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. keyboard tour ============ -->
+  <section id="keys" class="sect">
+    <div class="wrap">
+      <p class="label"><b>06</b> &nbsp;/&nbsp; Keyboard</p>
+      <h2>Twelve shortcuts worth learning</h2>
+      <p class="sub">Plain <kbd>Ctrl</kbd>+letter always goes to your shell, so Muxbird's own keys use Shift or Alt as well. Hover or focus a key to see what it does. <a href="docs/shortcuts.html">All shortcuts</a>, and every one can be rebound.</p>
+      <!--@keys-->
+<div class="kt"><div class="kt-g"><h3>Workspaces</h3><button type="button" class="key" aria-label="Ctrl+Shift+N: New workspace" data-keys="Ctrl+Shift+N" data-cap="Opens a fresh workspace, ready for a project."><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>N</kbd><span class="lbl">New workspace</span></button><button type="button" class="key" aria-label="Ctrl+Shift+P: Switch workspace…" data-keys="Ctrl+Shift+P" data-cap="Type a few letters of a workspace name and jump to it."><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd><span class="lbl">Switch workspace…</span></button><button type="button" class="key" aria-label="Ctrl+Tab: Next workspace" data-keys="Ctrl+Tab" data-cap="Cycle to the next workspace."><kbd>Ctrl</kbd><kbd>Tab</kbd><span class="lbl">Next workspace</span></button></div><div class="kt-g"><h3>Panes</h3><button type="button" class="key" aria-label="Ctrl+Shift+D: Split right" data-keys="Ctrl+Shift+D" data-cap="Splits the current pane, new terminal on the right."><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>D</kbd><span class="lbl">Split right</span></button><button type="button" class="key" aria-label="Ctrl+Shift+E: Split down" data-keys="Ctrl+Shift+E" data-cap="Splits the current pane, new terminal below."><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>E</kbd><span class="lbl">Split down</span></button><button type="button" class="key" aria-label="Ctrl+Alt+Shift+Enter: Zoom pane (toggle)" data-keys="Ctrl+Alt+Shift+Enter" data-cap="Fills the window with this pane; press again to bring the others back."><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>Enter</kbd><span class="lbl">Zoom pane (toggle)</span></button></div><div class="kt-g"><h3>Agents</h3><button type="button" class="key" aria-label="Ctrl+Shift+A: Agents: who needs you" data-keys="Ctrl+Shift+A" data-cap="Lists every agent in every workspace, the ones waiting for you first."><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>A</kbd><span class="lbl">Agents: who needs you</span></button><button type="button" class="key" aria-label="Ctrl+Shift+U: Jump to an agent that needs you / latest unread" data-keys="Ctrl+Shift+U" data-cap="Goes straight to an agent that needs you, or the latest unread notification."><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>U</kbd><span class="lbl">Jump to an agent that needs you / latest unread</span></button><button type="button" class="key" aria-label="Ctrl+Shift+I: Show notifications" data-keys="Ctrl+Shift+I" data-cap="Shows or hides the notification panel."><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>I</kbd><span class="lbl">Show notifications</span></button></div><div class="kt-g"><h3>Browser</h3><button type="button" class="key" aria-label="Ctrl+Alt+Shift+L: New browser tab" data-keys="Ctrl+Alt+Shift+L" data-cap="Opens a built-in browser tab next to your terminal."><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>L</kbd><span class="lbl">New browser tab</span></button><button type="button" class="key" aria-label="Ctrl+Shift+L: Focus address bar" data-keys="Ctrl+Shift+L" data-cap="In a browser tab: jumps to the address bar."><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>L</kbd><span class="lbl">Focus address bar</span></button><button type="button" class="key" aria-label="Ctrl+Alt+Shift+I: Developer tools" data-keys="Ctrl+Alt+Shift+I" data-cap="In a browser tab: opens the developer tools."><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>I</kbd><span class="lbl">Developer tools</span></button></div></div>
+<!--@/keys-->
+      <p class="kt-cap" id="kt-cap" aria-live="polite">Hover or focus a shortcut.</p>
+    </div>
+  </section>
+
+  <!-- ============ 8. CLI ============ -->
+  <section id="cli" class="sect">
+    <div class="wrap">
+      <p class="label"><b>07</b> &nbsp;/&nbsp; Command line</p>
+      <h2>Everything has a command</h2>
+      <p class="sub"><code>mb</code> controls the running app from any terminal, a script, or an agent: workspaces, panes, tabs, notifications, status text, the browser. Inside a Muxbird pane it targets that pane by default. It also understands cmux's command names, so scripts written for cmux keep working. <a href="docs/cli.html">CLI reference</a>.</p>
+      <div class="cli-grid scene" id="cli-scene" data-scene data-t="300,2300,3200,5200,6200,8000,9500,11500" data-once>
+        <div class="cli-term">
+          <pre class="term"><span class="ty-w" data-at="1"><span class="a">&gt;</span> <span class="ty" data-type="mb new --name api" data-at="1"></span></span>
+<span class="ty-w" data-at="3"><span class="a">&gt;</span> <span class="ty" data-type='mb split right --command "claude"' data-at="3"></span></span>
+<span class="ty-w" data-at="5"><span class="a">&gt;</span> <span class="ty" data-type='mb notify "Tests passed" --title api' data-at="5"></span></span>
+<span class="ty-w" data-at="7"><span class="a">&gt;</span> <span class="ty" data-type="mb browser snapshot" data-at="7"></span></span></pre>
+        </div>
+        <div class="win cli-app" aria-hidden="true">
+          <div class="win-bar"><i></i><i></i><i></i><span>Muxbird</span></div>
+          <div class="toast"><b>Tests passed</b><span>api</span></div>
+          <div class="win-body">
+            <aside class="side">
+              <div class="ws on"><b>shop</b><small><span class="dot working"></span>working</small></div>
+              <div class="ws newws"><b>api</b><small><span class="dot done"></span>new</small></div>
+            </aside>
+            <div class="panes panes-c">
+              <div class="pane"><div class="tabs"><span class="tab on">powershell</span></div><pre class="term small"><span class="m">PS C:\work\api&gt;</span></pre></div>
+              <div class="pane p2"><div class="tabs"><span class="tab on">claude</span></div><pre class="term small"><span class="m">&#9679;</span> Ready.</pre></div>
+              <div class="snap">heading "Sign in" @e1<br>textbox "Email" @e2<br>button "Sign in" @e4</div>
+            </div>
+          </div>
+        </div>
+        <button class="replay js-only" type="button" data-replay>Replay</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 9. privacy ============ -->
+  <section id="privacy" class="sect">
+    <div class="wrap">
+      <p class="label"><b>08</b> &nbsp;/&nbsp; Privacy &amp; consent</p>
+      <h2>Quiet by design</h2>
+      <p class="sub">An app that watches your terminal should earn trust. <a href="docs/privacy.html">The privacy page</a> lists every network request Muxbird can make.</p>
+      <div class="promises">
+        <div class="promise reveal">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="17" r="8"/><path d="M8 42c1.5-9 8-14 16-14s14.5 5 16 14"/><path d="M6 6l36 36"/></svg>
+          <h3>No account</h3><p>Nothing to sign up for, no login, no email. Download it and run it.</p>
+        </div>
+        <div class="promise reveal">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 36l9-12 8 7 9-15 10 13"/><path d="M6 42h36"/><path d="M6 6l36 36"/></svg>
+          <h3>No telemetry</h3><p>No analytics, no crash reports, no tracking. It makes only the requests you ask for.</p>
+        </div>
+        <div class="promise reveal">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="20" width="30" height="22" rx="4"/><path d="M16 20v-5a8 8 0 0 1 16 0v5"/><path d="M24 29v6"/></svg>
+          <h3>Asks first</h3><p>It changes another program's settings only after you click Allow, with a backup made first.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 10. why small ============ -->
+  <section id="small" class="sect">
+    <div class="wrap">
+      <p class="label"><b>09</b> &nbsp;/&nbsp; Size</p>
+      <h2>Why is it so small?</h2>
+      <p class="sub">Muxbird uses the web view that Windows already has (WebView2) and is written in Rust with Tauri, so it doesn't ship its own copy of a browser. The terminal itself is xterm.js on top of Windows' ConPTY.</p>
+      <div class="size-box scene" data-scene data-t="300" data-once>
+        <div class="size-row"><div class="lbl">Muxbird<small>the installer</small></div><div class="size-track"><div class="size-fill mb">under 5 MB</div></div></div>
+        <div class="size-row"><div class="lbl">A typical Electron app<small>approximate; no product named</small></div><div class="size-track"><div class="size-fill el">100 MB or more</div></div></div>
+        <button class="replay js-only" type="button" data-replay>Replay</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 11. compare ============ -->
+  <section id="compare" class="sect">
+    <div class="wrap">
+      <p class="label"><b>10</b> &nbsp;/&nbsp; Compare</p>
+      <h2>Where it fits</h2>
+      <p class="sub">A rough map by category, with the honest gaps. Muxbird is one person's project: it does fewer things than the big tools, and aims to do these well.</p>
+      <div class="table-wrap">
+        <table class="cmp">
+          <thead><tr><th scope="col"><span class="vh">Feature</span></th><th scope="col" class="us">Muxbird</th><th scope="col">Windows Terminal</th><th scope="col">tmux in WSL</th><th scope="col">Electron-based agent terminals</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Shows which agent is waiting for you</th><td class="us yes">Yes</td><td class="no">No</td><td class="part">With your own scripts</td><td class="part">Varies</td></tr>
+            <tr><th scope="row">Runs natively on Windows</th><td class="us yes">Yes</td><td class="yes">Yes</td><td class="no">Needs WSL</td><td class="yes">Yes</td></tr>
+            <tr><th scope="row">Splits and tabs</th><td class="us yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+            <tr><th scope="row">Built-in, scriptable browser</th><td class="us yes">Yes</td><td class="no">No</td><td class="no">No</td><td class="part">Varies</td></tr>
+            <tr><th scope="row">Parallel agents on git worktrees, with a review tab</th><td class="us yes">Yes</td><td class="no">No</td><td class="part">By hand</td><td class="part">Varies</td></tr>
+            <tr><th scope="row">Phone alerts (opt-in)</th><td class="us yes">Yes</td><td class="no">No</td><td class="part">With your own scripts</td><td class="part">Varies</td></tr>
+            <tr><th scope="row">Programs keep running when the window closes</th><td class="us no">No</td><td class="no">No</td><td class="yes">Yes</td><td class="no">Usually not</td></tr>
+            <tr><th scope="row">Typical download</th><td class="us"><b>Under 5 MB</b></td><td>Part of Windows 11</td><td>Packages in WSL</td><td>Often 100 MB or more</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="fine center">&ldquo;Varies&rdquo; means it depends on the product. Muxbird restores layout and resumes agents after a restart, but the processes themselves don't survive it.</p>
+    </div>
+  </section>
+
+  <!-- ============ 12. install ============ -->
+  <section id="install" class="sect">
+    <div class="wrap">
+      <p class="label"><b>11</b> &nbsp;/&nbsp; Install</p>
+      <h2>Pick how you like to install</h2>
+      <p class="sub">Windows 10 (22H2) or 11, x64. Every release lists checksums, and updates are signed.</p>
+
+      <div class="tabs-i" data-tabs>
+        <div class="tablist" role="tablist" aria-label="Install method">
+          <button role="tab" id="t-inst" aria-controls="p-inst" aria-selected="true" type="button">Installer</button>
+          <button role="tab" id="t-zip" aria-controls="p-zip" aria-selected="false" type="button" tabindex="-1">Portable ZIP</button>
+          <button role="tab" id="t-scoop" aria-controls="p-scoop" aria-selected="false" type="button" tabindex="-1">Scoop</button>
+          <button role="tab" id="t-winget" aria-controls="p-winget" aria-selected="false" type="button" tabindex="-1">winget</button>
+        </div>
+        <div class="panel" role="tabpanel" id="p-inst" aria-labelledby="t-inst">
+          <p>Per-user, no admin rights. Adds Muxbird to the Start menu and an &ldquo;Open in Muxbird&rdquo; item to Explorer. Optionally puts <code>mb</code> on your PATH.</p>
+          <p><a class="btn primary" href="https://github.com/Chanakya47/muxbird/releases/latest/download/Muxbird-setup.exe">Download Muxbird-setup.exe</a></p>
+        </div>
+        <div class="panel" role="tabpanel" id="p-zip" aria-labelledby="t-zip" hidden>
+          <p>Unzip anywhere, even a USB stick, and run <code>muxbird.exe</code>. Settings, sessions and the browser profile stay in a <code>data</code> folder next to it; nothing is written to AppData. Delete <code>portable.txt</code> to switch back.</p>
+          <p><a class="btn primary" href="https://github.com/Chanakya47/muxbird/releases/latest/download/Muxbird-portable.zip">Download Muxbird-portable.zip</a></p>
+        </div>
+        <div class="panel" role="tabpanel" id="p-scoop" aria-labelledby="t-scoop" hidden>
+          <p>The portable build, kept up to date by Scoop; your settings are kept in Scoop's <code>persist</code> folder.</p>
+          <div class="cmd"><code>scoop bucket add muxbird https://github.com/Chanakya47/muxbird</code><button type="button" class="copy-btn js-only" data-copy="scoop bucket add muxbird https://github.com/Chanakya47/muxbird">Copy</button></div>
+          <div class="cmd"><code>scoop install muxbird</code><button type="button" class="copy-btn js-only" data-copy="scoop install muxbird">Copy</button></div>
+        </div>
+        <div class="panel" role="tabpanel" id="p-winget" aria-labelledby="t-winget" hidden>
+          <p>Available once the package has been accepted into the winget repository.</p>
+          <div class="cmd"><code>winget install Muxbird.Muxbird</code><button type="button" class="copy-btn js-only" data-copy="winget install Muxbird.Muxbird">Copy</button></div>
+        </div>
+      </div>
+
+      <div class="install-notes">
+        <p><b>Check the download.</b> Each release has a <a href="https://github.com/Chanakya47/muxbird/releases/latest">SHA256SUMS.txt</a>. In PowerShell: <code>Get-FileHash .\Muxbird-setup.exe</code>, then compare.</p>
+        <p><b>Where your data lives.</b> Settings and session: <code>%APPDATA%\Muxbird</code>. Browser profile and logs: <code>%LOCALAPPDATA%\Muxbird-data</code>. Both survive an upgrade or uninstall. The portable ZIP keeps everything in its own <code>data</code> folder.</p>
+        <p><b>Updates.</b> &ldquo;Check for updates&rdquo; in the command palette or About asks GitHub for the newest signed version. A check at startup is off by default, and an update installs only when you click it.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 13. FAQ ============ -->
+  <section id="faq" class="sect">
+    <div class="wrap narrow">
+      <p class="label"><b>12</b> &nbsp;/&nbsp; FAQ</p>
+      <h2>Questions people ask</h2>
+      <details><summary>What is Muxbird?</summary><p>A terminal for Windows built for running several AI coding agents at once. It has a vertical workspace sidebar, split panes with tabs, a status for every agent, notifications, a built-in browser and a command-line tool. You bring the agents; Muxbird is the window they run in. It is free and open source.</p></details>
+      <details><summary>Which systems does it run on?</summary><p>Windows 10 (22H2) and Windows 11, 64-bit. The installer adds the WebView2 runtime if it is missing. It has been used most on Windows 11; Windows 10 reports are welcome. There is no macOS or Linux version.</p></details>
+      <details><summary>Which agents does it work with?</summary><p>Claude Code, Codex, Gemini CLI and Aider are hooked up: Muxbird can tell when they are working, waiting or done. Qwen Code, Copilot CLI, Cursor CLI, OpenCode, Amp and Goose are recognised from the process. Anything else runs in a pane like in any terminal. <a href="docs/agents.html">Per-agent details</a>.</p></details>
+      <details><summary>How do the notifications work?</summary><p>Three sources, in this order of trust: the agent's own hook (after you allow it), a terminal notification sequence (OSC 9, 99 or 777, or <code>mb notify</code>), and the process itself plus the terminal title. The strongest one available sets the state. A waiting agent gets an amber dot, a badge, a Windows notification and a place at the top of the agent list.</p></details>
+      <details><summary>Can it run several agents on the same project?</summary><p>Yes. <code>mb spawn 3 claude "fix the flaky test"</code> makes three git worktrees, starts an agent in each side by side, and adds a Review tab to compare the diffs and merge the one you prefer. It works with Claude Code, Codex, Gemini CLI and Qwen Code, which take a first prompt on the command line.</p></details>
+      <details><summary>Does it work over SSH or on remote machines?</summary><p>Not in any special way yet. You can run <code>ssh</code> in a pane like in any terminal, and terminal notification sequences pass through. But Muxbird detects agents from local processes and hooks, so an agent running on a remote machine shows up as <code>ssh</code>, not as an agent.</p></details>
+      <details><summary>Is it programmable?</summary><p>Yes. <code>mb</code> controls the running app from a terminal or a script: create workspaces, split panes, send text and keys, post notifications, set sidebar status and progress, and drive the built-in browser. The shortcuts and the settings file are rebindable and documented. <a href="docs/cli.html">CLI reference</a>.</p></details>
+      <details><summary>What data does it collect?</summary><p>None. No telemetry, no analytics, no account. The only network requests it makes are ones you ask for: the update check (when you click it, or if you turn on the startup check), optional phone alerts to your ntfy server, and the pages you open in the built-in browser. <a href="docs/privacy.html">The privacy page</a> lists them all.</p></details>
+      <details><summary>How does updating work?</summary><p>&ldquo;Check for updates&rdquo; in the command palette or the About box asks GitHub for the newest signed version and installs it only when you click. Scoop users run <code>scoop update muxbird</code>. A portable copy only tells you when a new ZIP exists; unzip it over the old folder and your <code>data</code> folder stays.</p></details>
+      <details id="unsigned"><summary>Why does Windows warn me about the download?</summary><p>The installer isn't signed with a paid code-signing certificate yet, so SmartScreen may say &ldquo;Windows protected your PC&rdquo; the first time. Choose &ldquo;More info&rdquo;, then &ldquo;Run anyway&rdquo;, or compare the file's checksum with the one on the release page first. Updates themselves are signed.</p></details>
+      <details><summary>Why is it so small?</summary><p>It uses the WebView2 that Windows already has, written in Rust with Tauri, instead of bundling a copy of a browser. That keeps the download under 5 MB.</p></details>
+      <details><summary>How do I uninstall it?</summary><p>Use Windows Settings &rarr; Apps &rarr; Muxbird, or run the uninstaller from its folder. Your settings and session stay in <code>%APPDATA%\Muxbird</code> and <code>%LOCALAPPDATA%\Muxbird-data</code> until you delete them. To remove the hooks Muxbird added to your agents, run <code>mb uninstall-hooks --all</code> first. A portable copy is just a folder: delete it. With Scoop: <code>scoop uninstall muxbird</code>.</p></details>
+    </div>
+  </section>
+
+  <!-- ============ 14. note from the author ============ -->
+  <section class="about-band">
+    <div class="wrap narrow">
+      <p class="label"><b>&mdash;</b> &nbsp;/&nbsp; A note</p>
+      <p class="note">Thank you for trying Muxbird. It's a small hobby project, built by one person in their spare time, out of curiosity. It's free and open source. I can't always reply or fix things as quickly as I'd like, and I'm sorry when that happens. If something goes wrong, I'd be grateful if you told me. I'll do my best. Thank you for understanding.</p>
+    </div>
+  </section>
+</main>
+
+<!--@footer-->
+<footer>
+  <div class="wrap">
+    <p class="short">A one-person hobby project, free and open source. Fixes may take a little time. Sorry, and thank you for understanding.</p>
+    <div class="foot-row">
+      <span>Muxbird &middot; MIT &middot; &copy; 2026 The Muxbird Authors &middot; no cookies, no trackers</span>
+      <span class="links">
+        <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+        <a href="docs/index.html">Docs</a>
+        <a href="changelog.html">Changelog</a>
+        <a href="docs/privacy.html">Privacy</a>
+        <a href="https://github.com/Chanakya47/muxbird/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/sponsors/Chanakya47">Donate</a>
+      </span>
+    </div>
+    <p class="small">Inspired by <a href="https://github.com/manaflow-ai/cmux">cmux</a>, a macOS app; Muxbird brings its layout and workflow to Windows. Not affiliated with cmux or wmux. The code is original. Product names belong to their owners.</p>
+  </div>
+</footer>
+<!--@/footer-->
+
+<dialog id="demo" aria-label="Demo animation">
+  <button class="close" type="button" data-close aria-label="Close">&times;</button>
+  <img src="demo.gif" width="1000" height="283" alt="Three coding agents in three workspaces. One asks for permission: its sidebar entry turns amber, the agent list shows it first, a keystroke jumps to it, and the finished ones turn green.">
+  <p>Three agents, one window. The one that is waiting comes first. (The agent output in this demo is simulated.)</p>
+</dialog>
+
+</body>
+</html>

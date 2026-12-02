@@ -1,0 +1,22 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      placeholder: "1. Open …\n2. Press …\n3. See …"
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Run `mb diagnostics` in a Muxbird terminal and paste the output (your user folder and name are already replaced by <user>).
+      render: text

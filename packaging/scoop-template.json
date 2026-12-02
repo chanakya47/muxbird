@@ -1,0 +1,32 @@
+{
+    "version": "{{VERSION}}",
+    "description": "A Windows terminal for running many AI coding agents side by side, and knowing which one needs you (portable build; keeps its data in the persisted 'data' folder).",
+    "homepage": "https://github.com/{{OWNER}}/muxbird",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/{{OWNER}}/muxbird/releases/download/v{{VERSION}}/Muxbird_{{VERSION}}_x64-portable.zip",
+            "hash": "{{SHA256}}"
+        }
+    },
+    "bin": "mb.exe",
+    "shortcuts": [
+        [
+            "muxbird.exe",
+            "Muxbird"
+        ]
+    ],
+    "persist": "data",
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/{{OWNER}}/muxbird/releases/download/v${version}/Muxbird_${version}_x64-portable.zip"
+            }
+        },
+        "hash": {
+            "url": "https://github.com/{{OWNER}}/muxbird/releases/download/v${version}/SHA256SUMS.txt",
+            "regex": "$sha256\\s+Muxbird_${version}_x64-portable.zip"
+        }
+    }
+}
