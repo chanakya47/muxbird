@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>CLI reference · Muxbird</title>
+  <meta name="description" content="Every mb command, generated from the app's own help text.">
+  <meta name="theme-color" content="#0b0b0c">
+  <link rel="icon" href="../logo-mark.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="../index.html#top"><img src="../logo-mark.svg" alt="" width="32" height="32"><span>Muxbird</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav id="nav" class="main" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../index.html#agents">Agents</a>
+      <a href="../docs/index.html">Docs</a>
+      <a href="../index.html#compare">Compare</a>
+      <a href="../index.html#install">Install</a>
+      <a href="../index.html#faq">FAQ</a>
+      <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+      <a class="btn primary small" href="https://github.com/Chanakya47/muxbird/releases/latest/download/Muxbird-setup.exe">Download</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap docs-wrap">
+    <nav class="docs-nav" aria-label="Documentation"><h2>Docs</h2><a href="../docs/getting-started.html">Getting started</a><a href="../docs/shortcuts.html">Keyboard shortcuts</a><a href="../docs/cli.html" aria-current="page">CLI reference</a><a href="../docs/agents.html">Agents</a><a href="../docs/configuration.html">Configuration</a><a href="../docs/browser.html">Browser automation</a><a href="../docs/phone-alerts.html">Phone alerts</a><a href="../docs/troubleshooting.html">Troubleshooting</a><a href="../docs/privacy.html">Privacy</a><a href="../changelog.html">Changelog</a></nav>
+    <article class="prose">
+<h1>CLI reference</h1>
+<p class="lede"><code>mb</code> controls the running app over the named pipe <code>\\.\pipe\muxbird</code>. Only the Windows user that runs Muxbird can connect. Inside a Muxbird pane it targets that pane by default.</p>
+<p>Generated from the help text compiled into <code>mb.exe</code> (<code>mb --help</code> prints the same). It also understands cmux's command names, flags and refs (such as <code>new-split</code>, <code>focus-panel --panel</code>, <code>workspace:2</code>), so scripts written for cmux work; panes get <code>CMUX_WORKSPACE_ID</code> and <code>CMUX_SURFACE_ID</code>.</p>
+<input class="filter" type="search" placeholder="Filter commands is easier with Ctrl+F: this page is one list" aria-label="Hint" hidden>
+<h2 id="workspaces">Workspaces</h2><pre><code>  mb list [--json]                        workspaces &gt; panes &gt; tabs
+  mb usage [--json]                       tokens + estimated cost per workspace and agent
+  mb spawn N AGENT 'PROMPT' [--base B] [--name P]   N agents (claude|codex|gemini|qwen) on N new git worktrees
+                                           of this repo, side by side in a new workspace (+ a Review tab)
+  mb review [--name P]                    the Review tab (diff + merge) for this repo's spawned worktrees
+  mb current-workspace [--json]
+  mb new [--cwd PATH] [--name NAME]       new workspace
+  mb select-workspace --workspace ID
+  mb close-workspace [--workspace ID]
+  mb rename NAME [--workspace ID]</code></pre><h2 id="panes-and-tabs">Panes and tabs</h2><pre><code>  mb split right|down|left|up [--pane ID] [--command &quot;CMD&quot;]
+  mb new-tab [--pane ID] [--cwd PATH] [--name NAME]
+  mb close-tab [--surface ID]
+  mb rename-tab NAME [--surface ID]       (empty NAME clears it)
+  mb focus ID                             a workspace, pane or tab id
+  mb identify [--json]                    the ids of the terminal you run it in</code></pre><h2 id="sending-input">Sending input</h2><pre><code>  mb send TEXT [--surface ID] [--enter]   TEXT understands \r \n \t \e \\
+  mb send-key KEY [--surface ID]          enter tab escape backspace delete up down left right
+                                           home end pageup pagedown ctrl-c ctrl-d</code></pre><h2 id="notifications">Notifications</h2><pre><code>  mb notify [BODY] [--title T] [--subtitle S] [--body B] [--surface ID]
+  mb list-notifications [--json]
+  mb clear-notifications</code></pre><h2 id="sidebar-status-progress-and-log">Sidebar status, progress and log</h2><pre><code>  mb set-status KEY TEXT [--icon X] [--color #hex] [--priority N] [--workspace ID]
+  mb clear-status KEY [--workspace ID]
+  mb list-status [--workspace ID] [--json]
+  mb set-progress VALUE [--label L] [--workspace ID]     VALUE 0.0-1.0
+  mb clear-progress [--workspace ID]
+  mb log [--level info|progress|success|warning|error] [--source S] [--] MESSAGE
+  mb clear-log [--workspace ID]
+  mb list-log [--limit N] [--workspace ID] [--json]
+  mb sidebar-state [--workspace ID] [--json]</code></pre><h2 id="browser">Browser</h2><p><code>mb browser</code> drives the built-in browser; see <a href="browser.html">Browser automation</a>.</p><h2 id="session">Session</h2><pre><code>  mb restore-session                      add the previous session's workspaces (= Ctrl+Alt+Shift+O)
+  mb restore-session --from PATH          add workspaces from a session file (Claude resume is typed, not run)
+  mb restore-session --export PATH [--force]   write the current session to a file</code></pre><h2 id="other">Other</h2><pre><code>  mb reload-config                        re-read muxbird.json and apply it (= Ctrl+Alt+Shift+,)
+  mb config-path                          where muxbird.json is
+  mb diagnostics                          version, OS, WebView2, paths and the last 50 log lines (to report a bug)
+  mb list-themes [--json]                 Windows Terminal schemes + Ghostty config for terminal.theme
+  mb set-color COLOR|none [--workspace ID]   red crimson orange amber olive green teal aqua blue navy
+                                           indigo purple magenta rose brown charcoal, or #rrggbb
+  mb move-workspace up|down|top|bottom [--workspace ID]
+  mb zoom-pane [--pane ID]                toggle pane zoom (= Ctrl+Alt+Shift+Enter)
+  mb equalize [--workspace ID]            equal space for the panes (= Ctrl+Alt+Shift+=)
+  mb font-size +N|-N|reset|N              all terminals (not saved)
+  mb palette                              open the command palette
+  mb completion powershell                print a PowerShell completer; add to your profile:
+                                             mb completion powershell | Out-String | Invoke-Expression
+  mb ping</code></pre><h2 id="agent-hooks">Agent hooks</h2><pre><code>  mb install-hooks claude|gemini|codex|aider|agy|hermes|--all  let Muxbird show 'needs you' / 'finished' for that agent
+                                           (changes the agent's own settings file; a backup is made first)
+  mb uninstall-hooks AGENT|--all          removes only what install-hooks added (backup first)
+  mb hooks-status [--json]                which agents are installed and hooked up
+  mb agent-hook AGENT EVENT               (called by the agents' hooks; silent)
+  mb install-claude-hooks                 = mb install-hooks claude</code></pre>
+<h2 id="notes">Notes</h2>
+<pre><code>IDs can be shortened to a unique prefix of 4+ characters. --tab is an alias of --surface,
+and --pane also accepts a tab id. Without a target, the terminal you run mb in is used.
+exit codes: 0 ok, 1 error from the app, 2 Muxbird not running, 3 bad usage</code></pre>
+<h2 id="examples">Examples</h2>
+<pre><code>mb new --cwd C:\work\api --name api
+mb split right --command "claude"
+mb send "npm test" --enter
+mb set-status build "passing" --color #6fd36f
+mb notify "Build finished" --title web
+mb spawn 3 claude "fix the flaky test"</code></pre>
+    </article>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <p class="short">A one-person hobby project, free and open source. Fixes may take a little time. Sorry, and thank you for understanding.</p>
+    <div class="foot-row">
+      <span>Muxbird &middot; MIT &middot; &copy; 2026 The Muxbird Authors &middot; no cookies, no trackers</span>
+      <span class="links">
+        <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+        <a href="../docs/index.html">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../docs/privacy.html">Privacy</a>
+        <a href="https://github.com/Chanakya47/muxbird/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/sponsors/Chanakya47">Donate</a>
+      </span>
+    </div>
+    <p class="small">Inspired by <a href="https://github.com/manaflow-ai/cmux">cmux</a>, a macOS app; Muxbird brings its layout and workflow to Windows. Not affiliated with cmux or wmux. The code is original. Product names belong to their owners.</p>
+  </div>
+</footer>
+</body>
+</html>

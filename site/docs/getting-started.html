@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Getting started · Muxbird</title>
+  <meta name="description" content="Install Muxbird, open your first workspace, run an agent and turn on notifications.">
+  <meta name="theme-color" content="#0b0b0c">
+  <link rel="icon" href="../logo-mark.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="../index.html#top"><img src="../logo-mark.svg" alt="" width="32" height="32"><span>Muxbird</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav id="nav" class="main" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../index.html#agents">Agents</a>
+      <a href="../docs/index.html">Docs</a>
+      <a href="../index.html#compare">Compare</a>
+      <a href="../index.html#install">Install</a>
+      <a href="../index.html#faq">FAQ</a>
+      <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+      <a class="btn primary small" href="https://github.com/Chanakya47/muxbird/releases/latest/download/Muxbird-setup.exe">Download</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap docs-wrap">
+    <nav class="docs-nav" aria-label="Documentation"><h2>Docs</h2><a href="../docs/getting-started.html" aria-current="page">Getting started</a><a href="../docs/shortcuts.html">Keyboard shortcuts</a><a href="../docs/cli.html">CLI reference</a><a href="../docs/agents.html">Agents</a><a href="../docs/configuration.html">Configuration</a><a href="../docs/browser.html">Browser automation</a><a href="../docs/phone-alerts.html">Phone alerts</a><a href="../docs/troubleshooting.html">Troubleshooting</a><a href="../docs/privacy.html">Privacy</a><a href="../changelog.html">Changelog</a></nav>
+    <article class="prose">
+<h1>Getting started</h1>
+<p class="lede">From download to your first agent in about five minutes.</p>
+<h2 id="install">1. Install</h2>
+<p>Windows 10 (22H2) or 11, x64. Pick one:</p>
+<ul>
+<li><strong>Installer:</strong> <code>Muxbird-setup.exe</code> from the <a href="https://github.com/Chanakya47/muxbird/releases/latest">latest release</a>. It installs for your user only, so no administrator rights are needed.</li>
+<li><strong>Portable ZIP:</strong> <code>Muxbird-portable.zip</code>, unzipped anywhere. Everything is kept in a <code>data</code> folder next to <code>muxbird.exe</code>; delete <code>portable.txt</code> to switch to the normal locations.</li>
+<li><strong>Scoop:</strong> <code>scoop bucket add muxbird https://github.com/Chanakya47/muxbird</code> then <code>scoop install muxbird</code>.</li>
+<li><strong>winget:</strong> <code>winget install Muxbird.Muxbird</code>, once the package has been accepted into the winget repository.</li>
+</ul>
+<p>Windows may say &ldquo;Windows protected your PC&rdquo; the first time, because the installer isn't signed with a paid certificate yet. See <a href="troubleshooting.html#smartscreen">Troubleshooting</a>. Each release lists <code>SHA256SUMS.txt</code> so you can check the file.</p>
+<h2 id="first-workspace">2. Open your first workspace</h2>
+<p>A short welcome appears the first time (it is always available again from the command palette: <em>Show welcome</em>). Then:</p>
+<ul>
+<li><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>O</kbd> opens a folder as a new workspace; <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>N</kbd> makes an empty one.</li>
+<li><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>D</kbd> and <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>E</kbd> split the pane; <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>T</kbd> adds a tab.</li>
+<li><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd> jumps between workspaces by name; <kbd>Ctrl</kbd><kbd>1</kbd> to <kbd>Ctrl</kbd><kbd>8</kbd> go to workspace 1&ndash;8.</li>
+</ul>
+<h2 id="run-an-agent">3. Run an agent</h2>
+<p>Type the command you always use: <code>claude</code>, <code>codex</code>, <code>gemini</code>, <code>aider</code> and so on. Muxbird recognises the agent from its process and shows a status dot next to the workspace: blue while it works, amber when it needs you, green when it is done. <a href="agents.html">The Agents page</a> lists which agents are recognised and what else Muxbird can do for each one.</p>
+<h2 id="hooks">4. Turn on &ldquo;needs you&rdquo; notifications</h2>
+<p>Recognising a process tells Muxbird that an agent is running. To know the moment it is <em>waiting for you</em>, Muxbird uses the agent's own hook. Setting one up edits that agent's settings file, so it only happens when you ask:</p>
+<pre><code>mb install-hooks claude      # or: gemini, codex, aider, agy, hermes, --all
+mb hooks-status              # what is installed and hooked up</code></pre>
+<p>A backup of the file is made first, and <code>mb uninstall-hooks</code> removes only what was added. Without a hook Muxbird still works; it falls back to the terminal title and output.</p>
+<h2 id="jump">5. Jump to whoever needs you</h2>
+<ul>
+<li><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>U</kbd> goes straight to an agent that needs you, or the latest unread notification.</li>
+<li><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>A</kbd> lists every agent in every workspace, waiting ones first.</li>
+<li><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>I</kbd> shows the notification panel.</li>
+</ul>
+<h2 id="settings">6. Make it yours</h2>
+<p><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>,</kbd> opens the settings screen. Every key is also in <code>muxbird.json</code> (JSON with comments, reloaded when you save), described on the <a href="configuration.html">Configuration page</a>. <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>P</kbd> opens the command palette, which lists every action and its shortcut.</p>
+<p>Use <code>mb</code> from any terminal to script the app: see the <a href="cli.html">CLI reference</a>. The installer can add <code>mb</code> to your PATH; inside a Muxbird pane it always works.</p>
+<h2 id="data">Where things are kept</h2>
+<ul>
+<li>Settings and session: <code>%APPDATA%\Muxbird\</code> (<code>muxbird.json</code>, <code>session.json</code>)</li>
+<li>Browser profile and logs: <code>%LOCALAPPDATA%\Muxbird-data\</code></li>
+<li>Portable copy: the <code>data</code> folder next to <code>muxbird.exe</code></li>
+</ul>
+<h2 id="updates">Updates</h2>
+<p><em>Check for updates</em> in the command palette or the About box asks GitHub for the newest signed version and installs it only when you click. A check at startup exists but is off by default (Settings &rarr; General). A portable copy only tells you when a new ZIP exists.</p>
+    </article>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <p class="short">A one-person hobby project, free and open source. Fixes may take a little time. Sorry, and thank you for understanding.</p>
+    <div class="foot-row">
+      <span>Muxbird &middot; MIT &middot; &copy; 2026 The Muxbird Authors &middot; no cookies, no trackers</span>
+      <span class="links">
+        <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+        <a href="../docs/index.html">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../docs/privacy.html">Privacy</a>
+        <a href="https://github.com/Chanakya47/muxbird/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/sponsors/Chanakya47">Donate</a>
+      </span>
+    </div>
+    <p class="small">Inspired by <a href="https://github.com/manaflow-ai/cmux">cmux</a>, a macOS app; Muxbird brings its layout and workflow to Windows. Not affiliated with cmux or wmux. The code is original. Product names belong to their owners.</p>
+  </div>
+</footer>
+</body>
+</html>

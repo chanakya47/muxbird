@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Privacy · Muxbird</title>
+  <meta name="description" content="Every network request Muxbird can make, and where your data stays.">
+  <meta name="theme-color" content="#0b0b0c">
+  <link rel="icon" href="../logo-mark.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="../index.html#top"><img src="../logo-mark.svg" alt="" width="32" height="32"><span>Muxbird</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav id="nav" class="main" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../index.html#agents">Agents</a>
+      <a href="../docs/index.html">Docs</a>
+      <a href="../index.html#compare">Compare</a>
+      <a href="../index.html#install">Install</a>
+      <a href="../index.html#faq">FAQ</a>
+      <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+      <a class="btn primary small" href="https://github.com/Chanakya47/muxbird/releases/latest/download/Muxbird-setup.exe">Download</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap docs-wrap">
+    <nav class="docs-nav" aria-label="Documentation"><h2>Docs</h2><a href="../docs/getting-started.html">Getting started</a><a href="../docs/shortcuts.html">Keyboard shortcuts</a><a href="../docs/cli.html">CLI reference</a><a href="../docs/agents.html">Agents</a><a href="../docs/configuration.html">Configuration</a><a href="../docs/browser.html">Browser automation</a><a href="../docs/phone-alerts.html">Phone alerts</a><a href="../docs/troubleshooting.html">Troubleshooting</a><a href="../docs/privacy.html" aria-current="page">Privacy</a><a href="../changelog.html">Changelog</a></nav>
+    <article class="prose">
+<h1 id="privacy">Privacy</h1>
+<p>Muxbird has <strong>no telemetry and no account</strong>. It doesn't collect, send or sell anything about you or your work.</p>
+<h2 id="network-access">Network access</h2>
+<p>Muxbird itself makes no network calls, except:</p>
+<ul><li><strong>Web pages you open</strong> in its built-in browser (like any browser).</li><li><strong>Update check</strong> (opt-in): off by default. It runs only when you press &quot;Check for updates&quot; (palette or About) or turn on &quot;Check for updates when Muxbird starts&quot; (welcome screen or Settings). It is one HTTPS request to <code>github.com/&lt;owner&gt;/muxbird/releases/latest/download/latest.json</code> (a small file with the newest version number and download link). Like any web request it tells GitHub your IP address; the request itself carries your Muxbird version and Windows type (x64), nothing else. An update is downloaded and installed only when you click &quot;Install and restart&quot; (your session is saved first), and its signature is checked against a key built into Muxbird. A portable copy never installs anything: it only tells you a new ZIP exists.</li><li><strong>Phone alerts</strong> (opt-in, Settings → Notifications): off unless you turn them on. When an agent waits for you (or a notification arrives) and Muxbird has been in the background for a while (default 60 s), Muxbird sends <strong>one HTTPS POST</strong> to the ntfy server you chose (default <code>https://ntfy.sh</code>), at most one per terminal every 2 minutes. Exactly what is sent: notification text (for example &quot;Claude needs your permission to use Bash&quot;).<ul><li>your topic (a random name like <code>muxbird-k3x9…</code>, made on your PC);</li><li>a title: <code>&lt;agent&gt; needs you — &lt;workspace name&gt; / &lt;chat name&gt;</code>;</li><li>the text &quot;Open Muxbird to see it.&quot;, or — only if you turn on &quot;Include the agent's message text&quot; — the agent's</li></ul></li></ul>
+<p>  Nothing else: no file contents, no folders, no account, no device ID. ntfy.sh is a public service run by a third   party; anyone who knows your topic can read these alerts, so keep it private (or use your own ntfy server).</p>
+<p>The programs you run in its terminals (shells, coding agents) make their own network calls; Muxbird doesn't see or change those.</p>
+<h2 id="where-your-data-stays">Where your data stays</h2>
+<p>Everything stays on your PC:</p>
+<div class="tw"><table><thead><tr><th>What</th><th>Where</th></tr></thead><tbody><tr><td>Settings and the saved session (layout, folders, scrollback)</td><td><code>%APPDATA%\Muxbird\</code></td></tr><tr><td>Built-in browser profile (cookies, logins), log files</td><td><code>%LOCALAPPDATA%\Muxbird-data\</code></td></tr><tr><td>The program itself</td><td><code>%LOCALAPPDATA%\Muxbird\</code></td></tr></tbody></table></div>
+<p>Uninstalling removes the program and keeps your data folders. Delete them yourself if you want them gone.</p>
+<h2 id="other-programs-settings">Other programs' settings</h2>
+<p>Muxbird only changes another program's settings (for example Claude Code's <code>~/.claude/settings.json</code>, to get &quot;needs your input&quot; notifications) when you click to allow it. It makes a backup first and shows what will change.</p>
+<h2 id="problem-reports">Problem reports</h2>
+<p>If you report a problem, you choose what to send. <code>mb diagnostics</code> prints the details on your screen first.</p>
+    </article>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <p class="short">A one-person hobby project, free and open source. Fixes may take a little time. Sorry, and thank you for understanding.</p>
+    <div class="foot-row">
+      <span>Muxbird &middot; MIT &middot; &copy; 2026 The Muxbird Authors &middot; no cookies, no trackers</span>
+      <span class="links">
+        <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+        <a href="../docs/index.html">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../docs/privacy.html">Privacy</a>
+        <a href="https://github.com/Chanakya47/muxbird/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/sponsors/Chanakya47">Donate</a>
+      </span>
+    </div>
+    <p class="small">Inspired by <a href="https://github.com/manaflow-ai/cmux">cmux</a>, a macOS app; Muxbird brings its layout and workflow to Windows. Not affiliated with cmux or wmux. The code is original. Product names belong to their owners.</p>
+  </div>
+</footer>
+</body>
+</html>

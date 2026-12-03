@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-browser-cdp"
+description = "Enables the browser_cdp command without any pre-configured scope."
+commands.allow = ["browser_cdp"]
+
+[[permission]]
+identifier = "deny-browser-cdp"
+description = "Denies the browser_cdp command without any pre-configured scope."
+commands.deny = ["browser_cdp"]

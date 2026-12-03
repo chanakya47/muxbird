@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Troubleshooting · Muxbird</title>
+  <meta name="description" content="SmartScreen, diagnostics, resetting settings, reporting a bug.">
+  <meta name="theme-color" content="#0b0b0c">
+  <link rel="icon" href="../logo-mark.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="../index.html#top"><img src="../logo-mark.svg" alt="" width="32" height="32"><span>Muxbird</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav id="nav" class="main" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../index.html#agents">Agents</a>
+      <a href="../docs/index.html">Docs</a>
+      <a href="../index.html#compare">Compare</a>
+      <a href="../index.html#install">Install</a>
+      <a href="../index.html#faq">FAQ</a>
+      <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+      <a class="btn primary small" href="https://github.com/Chanakya47/muxbird/releases/latest/download/Muxbird-setup.exe">Download</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap docs-wrap">
+    <nav class="docs-nav" aria-label="Documentation"><h2>Docs</h2><a href="../docs/getting-started.html">Getting started</a><a href="../docs/shortcuts.html">Keyboard shortcuts</a><a href="../docs/cli.html">CLI reference</a><a href="../docs/agents.html">Agents</a><a href="../docs/configuration.html">Configuration</a><a href="../docs/browser.html">Browser automation</a><a href="../docs/phone-alerts.html">Phone alerts</a><a href="../docs/troubleshooting.html" aria-current="page">Troubleshooting</a><a href="../docs/privacy.html">Privacy</a><a href="../changelog.html">Changelog</a></nav>
+    <article class="prose">
+<h1>Troubleshooting</h1>
+<p class="lede">The common snags, and how to report one that isn't here.</p>
+<h2 id="smartscreen">Windows says &ldquo;Windows protected your PC&rdquo;</h2>
+<p>The installer isn't signed with a paid code-signing certificate yet, so SmartScreen is cautious about a new download. Choose <em>More info</em>, then <em>Run anyway</em>. To be sure the file is the one that was published, compare its checksum with <code>SHA256SUMS.txt</code> on the release page:</p>
+<pre><code>Get-FileHash .\Muxbird-setup.exe -Algorithm SHA256</code></pre>
+<p>Updates inside the app are signed with a separate key and are checked before anything is installed.</p>
+<h2 id="mb-not-running">mb says Muxbird isn't running</h2>
+<p><code>mb</code> talks to the running app (exit code 2 means it isn't running). Start Muxbird first. Only the Windows user that started Muxbird can connect, so run <code>mb</code> as the same user, not as administrator in another session.</p>
+<h2 id="no-notifications">An agent never shows as waiting</h2>
+<ul>
+<li>Run <code>mb hooks-status</code>: is that agent installed and hooked up? If not, <code>mb install-hooks AGENT</code> (it asks nothing else and makes a backup).</li>
+<li>If a notice says the hooks call another exe, Muxbird was moved or reinstalled; the notice's button points the hooks at the current <code>mb.exe</code> (a backup is made).</li>
+<li>Without a hook Muxbird still follows the process, the terminal title and the output, but it can't tell &ldquo;waiting for you&rdquo; from &ldquo;thinking&rdquo; as reliably.</li>
+</ul>
+<h2 id="restore">After a restart some things are gone</h2>
+<p>Muxbird restores layout, folders, scrollback, browser pages and the window position, and types the resume command for agents that have one. <strong>Running processes do not survive a restart</strong>: shells start fresh, and a dev server or build must be started again.</p>
+<h2 id="reset">Reset the settings</h2>
+<p>Close Muxbird and delete <code>%APPDATA%\Muxbird\muxbird.json</code>; a fresh one with every default is written on the next start. <code>session.json</code> in the same folder holds the saved session. A portable copy keeps these under its <code>data</code> folder.</p>
+<h2 id="diagnostics">Collect the details: mb diagnostics</h2>
+<p><code>mb diagnostics</code> prints the Muxbird version, Windows version, WebView2 version, the folders in use and the last 50 log lines. Your user folder and name are replaced by <code>&lt;user&gt;</code>. The command-palette action <em>Open log folder</em> opens <code>%LOCALAPPDATA%\Muxbird-data\logs</code>.</p>
+<h2 id="report">Report a bug</h2>
+<p>Please <a href="https://github.com/Chanakya47/muxbird/issues/new">open an issue</a>. The &ldquo;Something went wrong&rdquo; banner in the app has <em>Copy report</em> and <em>Report on GitHub</em> buttons; the report is built on your PC and sent nowhere unless you choose to post it. A security problem should go through the <a href="https://github.com/Chanakya47/muxbird/blob/main/SECURITY.md">private advisory form</a> instead. Muxbird is a one-person hobby project, so fixes may take a little time.</p>
+<h2 id="limits">Known limitations</h2>
+<ul>
+<li>Windows 10 (22H2) support is built but has not been tried on a real Windows 10 PC; WSL has not been tried on a real distribution.</li>
+<li>Windows Terminal's built-in colour schemes can't be read; only schemes in your own Windows Terminal <code>settings.json</code> can be imported.</li>
+<li>Emoji outside the common blocks may be measured differently by Windows' ConPTY and the terminal.</li>
+<li>Remote machines are not managed: an agent running over <code>ssh</code> is not recognised as an agent.</li>
+</ul>
+    </article>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <p class="short">A one-person hobby project, free and open source. Fixes may take a little time. Sorry, and thank you for understanding.</p>
+    <div class="foot-row">
+      <span>Muxbird &middot; MIT &middot; &copy; 2026 The Muxbird Authors &middot; no cookies, no trackers</span>
+      <span class="links">
+        <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+        <a href="../docs/index.html">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../docs/privacy.html">Privacy</a>
+        <a href="https://github.com/Chanakya47/muxbird/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/sponsors/Chanakya47">Donate</a>
+      </span>
+    </div>
+    <p class="small">Inspired by <a href="https://github.com/manaflow-ai/cmux">cmux</a>, a macOS app; Muxbird brings its layout and workflow to Windows. Not affiliated with cmux or wmux. The code is original. Product names belong to their owners.</p>
+  </div>
+</footer>
+</body>
+</html>

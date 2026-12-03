@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Changelog · Muxbird</title>
+  <meta name="description" content="What changed in each Muxbird version.">
+  <meta name="theme-color" content="#0b0b0c">
+  <link rel="icon" href="logo-mark.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="index.html#top"><img src="logo-mark.svg" alt="" width="32" height="32"><span>Muxbird</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav id="nav" class="main" aria-label="Main">
+      <a href="index.html#features">Features</a>
+      <a href="index.html#agents">Agents</a>
+      <a href="docs/index.html">Docs</a>
+      <a href="index.html#compare">Compare</a>
+      <a href="index.html#install">Install</a>
+      <a href="index.html#faq">FAQ</a>
+      <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+      <a class="btn primary small" href="https://github.com/Chanakya47/muxbird/releases/latest/download/Muxbird-setup.exe">Download</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap docs-wrap">
+    <nav class="docs-nav" aria-label="Documentation"><h2>Docs</h2><a href="docs/getting-started.html">Getting started</a><a href="docs/shortcuts.html">Keyboard shortcuts</a><a href="docs/cli.html">CLI reference</a><a href="docs/agents.html">Agents</a><a href="docs/configuration.html">Configuration</a><a href="docs/browser.html">Browser automation</a><a href="docs/phone-alerts.html">Phone alerts</a><a href="docs/troubleshooting.html">Troubleshooting</a><a href="docs/privacy.html">Privacy</a><a href="changelog.html" aria-current="page">Changelog</a></nav>
+    <article class="prose">
+<h1 id="changelog">Changelog</h1>
+<p>All notable changes to Muxbird are listed here. The format follows Keep a Changelog, and versions follow Semantic Versioning.</p>
+<h2 id="1.6.2-antigravity-cli-and-hermes-agent">[1.6.2] — Antigravity CLI and Hermes Agent</h2>
+<h3 id="added">Added</h3>
+<ul><li>Antigravity CLI (<code>agy</code>) and Hermes Agent are recognised: status dot, tab mark, agent navigator and resume after a restart.</li><li><code>mb install-hooks agy</code> and <code>mb install-hooks hermes</code> (also in Settings). These follow the agents' documentation and have not yet been tried with a signed-in agent.</li></ul>
+<h2 id="1.6.1-memory-leak-fixed">[1.6.1] — Memory leak fixed</h2>
+<h3 id="fixed">Fixed</h3>
+<ul><li>Closed terminals are freed again. A terminal add-on never stopped its cursor-blink timer, so memory grew with every closed terminal and every tab or workspace switch.</li></ul>
+<h3 id="removed">Removed</h3>
+<ul><li>The one-time copy of data from svs_cmux (the old name) and the offer to uninstall it.</li></ul>
+<h2 id="1.6.0-tested-end-to-end">[1.6.0] — Tested end to end</h2>
+<h3 id="added">Added</h3>
+<ul><li>A new website with an animated story page and generated documentation (shortcuts, CLI, agents, settings), built from the source so it can't drift from the app.</li></ul>
+<h3 id="fixed">Fixed</h3>
+<ul><li>Confirm and Alert boxes work again in every page, including the built-in browser (a plugin had replaced them, so &quot;Are you sure?&quot; questions were skipped). Choosing a folder now uses Muxbird's own picker.</li><li><code>mb uninstall-hooks</code> puts your agent's settings file back exactly as it was.</li><li>The Review tab shows changes agents committed while it was in the background.</li><li>A session that cannot be saved (read-only or locked file) is logged and shown instead of failing silently.</li><li>Links printed by programs in the terminal open only when they are http or https.</li><li><code>mb browser type</code> appends to a field, and modifier keys can be pressed on their own.</li></ul>
+<h3 id="known-issues">Known issues</h3>
+<ul><li>Opening and closing many terminals in one session slowly grows memory (about 0.5 MB of script memory plus some native memory per closed terminal); restart Muxbird after heavy tab churn. Fixed in 1.6.1.</li></ul>
+<h3 id="changed">Changed</h3>
+<ul><li>The &quot;thank you&quot; note about the project's hobby nature was reworded everywhere (README, About box, welcome screen).</li><li>The project moved to a new GitHub owner; every link and the update address point to it.</li></ul>
+<h2 id="1.5.0-ready-for-the-public">[1.5.0] — Ready for the public</h2>
+<h3 id="security">Security</h3>
+<ul><li>The <code>mb</code> pipe now accepts only the Windows user that runs Muxbird (before, other local accounts could see it).</li><li>The app's web view has a strict content-security policy.</li><li><code>mb spawn</code> prompts containing typographic quotes or control characters can no longer break out of the quoted command line.</li><li>Releases are built by GitHub Actions from pinned third-party actions; Dependabot watches the dependencies; the release build checks its own programs for personal paths.</li></ul>
+<h3 id="fixed">Fixed</h3>
+<ul><li>A stray <code>c</code> no longer appears at the prompt of a restored PowerShell terminal.</li></ul>
+<h3 id="changed">Changed</h3>
+<ul><li>The copyright holder and installer publisher are now &quot;The Muxbird Authors&quot; / &quot;Muxbird&quot;.</li></ul>
+<h2 id="1.4.0-shipping">[1.4.0] — Shipping</h2>
+<h3 id="added">Added</h3>
+<ul><li><strong>Updates:</strong> &quot;Check for updates&quot; (palette and About) asks GitHub for the newest signed version and installs it only when you click (your session is saved first). A check at startup is <strong>opt-in</strong> (welcome screen / Settings → General, off by default); PRIVACY.md says exactly what the request is.</li><li><strong>Portable ZIP:</strong> unzip anywhere (even a USB stick) and run <code>muxbird.exe</code>; a <code>portable.txt</code> next to it keeps all data (settings, session, browser profile, logs) in a <code>data</code> folder beside the exe and writes nothing to AppData. A portable copy only tells you when a new ZIP exists.</li><li><strong>winget and Scoop:</strong> <code>winget install Muxbird.Muxbird</code> (once accepted) and a Scoop bucket in this repository (<code>scoop bucket add muxbird https://github.com/&lt;owner&gt;/muxbird</code>, then <code>scoop install muxbird</code>).</li><li><strong>Releases are built by CI</strong> (GitHub Actions): installer, portable ZIP, <code>SHA256SUMS.txt</code> and the update manifest, with the changelog as release notes. Every push runs the type check, the self-checks and the Rust tests.</li><li>About now links to GitHub, the website, donate and the privacy page.</li></ul>
+<h3 id="changed">Changed</h3>
+<ul><li><code>npm run tauri build</code> signs the update package and needs the maintainer's key; contributors use the unsigned build line in the README.</li></ul>
+<h2 id="1.3.0-standout-features">[1.3.0] — Standout features</h2>
+<h3 id="added">Added</h3>
+<ul><li><strong>Phone alerts</strong> (opt-in, Settings → Notifications): &quot;&lt;agent&gt; needs you — &lt;workspace&gt;&quot; on your phone through the free ntfy app, only while you're away from Muxbird (default 60 s), at most one per terminal every 2 minutes. A QR code subscribes your phone; &quot;Send test&quot; checks it. PRIVACY.md lists exactly what is sent.</li><li><strong>Usage and cost per agent:</strong> tokens from Claude Code's and Codex's own session files (read-only), with an <strong>estimated</strong> cost from an editable price table (<code>usage.prices</code> in muxbird.json). In Ctrl+Shift+A, optionally in the sidebar (<code>sidebar.showUsage</code>), and <code>mb usage [--json]</code>.</li><li>**<code>mb spawn N AGENT &quot;PROMPT&quot;</code><strong> (and &quot;Spawn agents on git worktrees…&quot; in the palette): N agents on N new git worktrees of the repo, side by side in a new workspace, plus a </strong>Review** tab: each worktree's diff against its base (j/k files, n/p hunks), &quot;Merge this one&quot; (shows the git commands first, stops on conflicts) and &quot;Clean up the others&quot;. <code>mb review</code> opens it again.</li><li><strong>cmux-compatible CLI:</strong> <code>mb</code> accepts cmux's command names, flags and refs (<code>new-split</code>, <code>focus-panel --panel</code>, <code>workspace:2</code>, …); panes get <code>CMUX_WORKSPACE_ID</code> / <code>CMUX_SURFACE_ID</code>; an optional <code>cmux</code> command (Settings → General) for scripts written for cmux. Not affiliated with cmux.</li></ul>
+<h2 id="1.2.0-ready-for-everyone-all-agents">[1.2.0] — Ready for everyone, all agents</h2>
+<h3 id="added">Added</h3>
+<ul><li><strong>Windows 10</strong> (22H2) support: the installer installs WebView2 when it's missing.</li><li><strong>Every shell:</strong> PowerShell 7, Windows PowerShell, Command Prompt, Git Bash and WSL distributions, from a &quot;+&quot; menu in the tab bar or &quot;New tab: …&quot; in the palette. The sidebar follows the current folder in all of them.</li><li><strong>Welcome screen</strong> on the very first start: shell, start folder, and which coding agents to hook up.</li><li><strong>Settings screen</strong> (Ctrl+Shift+,): every setting, including shortcuts with conflict warnings. It edits <code>muxbird.json</code> and keeps your comments; &quot;Open settings file&quot; still opens the file.</li><li><strong>All coding agents:</strong> Claude Code, Codex, Gemini CLI, Qwen Code, Aider, Copilot CLI, Cursor CLI, OpenCode, Amp and Goose are recognised in any terminal, with their state (working / waiting for you / done / idle).</li><li><strong>Agent navigator</strong> (Ctrl+Shift+A): every agent in every workspace, the ones waiting for you first. Ctrl+Shift+U now jumps to a waiting agent first.</li><li><strong>Notifications for more agents:</strong> <code>mb install-hooks claude|gemini|codex|aider|--all</code> (or the Settings / welcome screen) hooks an agent up, backup first; <code>mb uninstall-hooks</code> removes only what Muxbird added.</li><li><strong>Resume after a restart for every agent that supports it</strong>, switchable per agent.</li><li><strong>Problem reports:</strong> if something goes wrong, a banner offers &quot;Copy report&quot; / &quot;Report on GitHub&quot;. Nothing is sent automatically, and <code>mb diagnostics</code> hides your user folder and name.</li></ul>
+<h3 id="changed">Changed</h3>
+<ul><li>The old <code>SVS_CMUX_*</code> environment variables are gone (use <code>MUXBIRD_*</code>).</li></ul>
+<h2 id="1.1.0-muxbird">[1.1.0] — Muxbird</h2>
+<h3 id="changed">Changed</h3>
+<ul><li>The app is now called <strong>Muxbird</strong> (it was svs_cmux): <code>muxbird.exe</code>, the command-line tool <code>mb</code>, the settings file <code>muxbird.json</code>, the named pipe <code>\\.\pipe\muxbird</code>, and <code>MUXBIRD_*</code> environment variables in the terminals.</li><li>New logo and icons.</li></ul>
+<h3 id="added">Added</h3>
+<ul><li>On first start, your svs_cmux data (session, settings, window position, browser logins, logs) is <strong>copied</strong> to Muxbird's folders. The old folders are left as they were.</li><li>A notice offers to re-point Claude Code hooks from the old <code>svs.exe</code> to <code>mb.exe</code> (with a backup), and one offers to uninstall the old svs_cmux app.</li><li>&quot;About Muxbird&quot; in the command palette, with the open-source credits.</li><li>MIT licence, privacy note, security policy, contributing guide.</li></ul>
+<h3 id="kept-for-one-release">Kept for one release</h3>
+<ul><li>The terminals still also get the old <code>SVS_CMUX_*</code> environment variables, so hooks installed by svs_cmux keep working until they're re-pointed.</li></ul>
+    </article>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <p class="short">A one-person hobby project, free and open source. Fixes may take a little time. Sorry, and thank you for understanding.</p>
+    <div class="foot-row">
+      <span>Muxbird &middot; MIT &middot; &copy; 2026 The Muxbird Authors &middot; no cookies, no trackers</span>
+      <span class="links">
+        <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+        <a href="docs/index.html">Docs</a>
+        <a href="changelog.html">Changelog</a>
+        <a href="docs/privacy.html">Privacy</a>
+        <a href="https://github.com/Chanakya47/muxbird/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/sponsors/Chanakya47">Donate</a>
+      </span>
+    </div>
+    <p class="small">Inspired by <a href="https://github.com/manaflow-ai/cmux">cmux</a>, a macOS app; Muxbird brings its layout and workflow to Windows. Not affiliated with cmux or wmux. The code is original. Product names belong to their owners.</p>
+  </div>
+</footer>
+</body>
+</html>
