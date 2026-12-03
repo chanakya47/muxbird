@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cmux-shim"
+description = "Enables the cmux_shim command without any pre-configured scope."
+commands.allow = ["cmux_shim"]
+
+[[permission]]
+identifier = "deny-cmux-shim"
+description = "Denies the cmux_shim command without any pre-configured scope."
+commands.deny = ["cmux_shim"]

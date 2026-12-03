@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-config-init"
+description = "Enables the config_init command without any pre-configured scope."
+commands.allow = ["config_init"]
+
+[[permission]]
+identifier = "deny-config-init"
+description = "Denies the config_init command without any pre-configured scope."
+commands.deny = ["config_init"]

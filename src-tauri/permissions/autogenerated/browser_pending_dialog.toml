@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-browser-pending-dialog"
+description = "Enables the browser_pending_dialog command without any pre-configured scope."
+commands.allow = ["browser_pending_dialog"]
+
+[[permission]]
+identifier = "deny-browser-pending-dialog"
+description = "Denies the browser_pending_dialog command without any pre-configured scope."
+commands.deny = ["browser_pending_dialog"]
