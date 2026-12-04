@@ -109,11 +109,11 @@ ${guide("restart", "6. Pick up after a restart",
 ${guide("chats", "7. Switch between chats",
   "a workspace where you have used Claude Code or Codex before.",
   [`Click the arrow beside a workspace to list its open chats. Click one to go to it; ${k("nextChat")} and ${k("previousChat")} step through them.`,
-   `Open <em>Recent</em> for past chats of the same folder, as Claude Code lists them. Click one to resume it in a new tab: you can keep an Opus chat and a Sonnet chat open side by side instead of quitting one to resume the other.`,
+   `Open <em>Recent</em> for the folder's chats, as Claude Code's agents view (<code>claude agents</code>) lists them. Click one to open it in a new tab (<code>claude attach</code>): you can keep an Opus chat and a Sonnet chat open side by side instead of quitting one to resume the other.`,
    `<em>+ New chat</em> starts a new one (only the agents installed on your PC are listed).`,
    `Click the arrow again to close it (right-click a recent chat to hide it); ${k("commandPalette")} then “Go to chat” finds any chat by name.`],
-  [`Past chats come from the agents' own session files. A chat started in another folder is listed under that folder.`,
-   `Resuming types <code>claude --resume</code> or <code>codex resume</code> into a new tab; if the agent asks something, you answer it.`])}
+  [`Claude chats come from its agents view; a chat belongs to the folder it was started in. Codex's past chats are listed only on a PC without that view.`,
+   `Opening types <code>claude attach</code> into a new tab; if the agent asks something, you answer it.`])}
 
 ${guide("queue", "8. Queue tasks overnight safely",
   "Claude Code (or Gemini CLI, Antigravity, Hermes) with Muxbird's hooks turned on (Settings → Agents).",

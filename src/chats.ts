@@ -1,7 +1,7 @@
 // The sidebar's chat tree: open chats (every tab of a workspace) and past chats not open. Pure: src/chats.test.ts.
 import type { Agent, AgentKind } from "./agents.ts";
 
-export type PastChat = { id: string; kind: "claude" | "codex"; title: string; updated: number; cwd: string };
+export type PastChat = { id: string; kind: "claude" | "codex"; title: string; updated: number; cwd: string; attach?: string; state?: string };
 export type OpenInput = { id: string; label: string; kind: string; agent: Agent | null; active: boolean };
 export type OpenChat = OpenInput & { waiting: string | null };
 export const SHOWN_RECENT = 5;
@@ -17,11 +17,18 @@ export function setHidden(hidden: Hidden, c: PastChat, on: boolean): Hidden {
 }
 
 /** The command that reopens a past chat, or null for an id that isn't a plain id (it is typed into a shell). */
-export function resumeCommand(chat: { id: string; kind: AgentKind | string }): string | null {
-  if (!/^[\w-]{1,100}$/.test(chat.id)) return null;
+export function resumeCommand(chat: { id: string; kind: AgentKind | string; attach?: string }): string | null {
+  const plain = /^[\w-]{1,100}$/;
+  // a chat of Claude's agents view: `attach` joins it where it is, so there is never a second copy of it
+  if (chat.attach) return plain.test(chat.attach) ? `claude attach ${chat.attach}` : null;
+  if (!plain.test(chat.id)) return null;
   if (chat.kind === "claude") return `claude --resume ${chat.id}`;
   return chat.kind === "codex" ? `codex resume ${chat.id}` : null;
 }
+
+/** Claude's job state → the sidebar's dot. */
+export const jobDot = (state: string | undefined) =>
+  !state ? "state-none" : state === "working" || state === "done" ? `state-${state}` : /block|wait|need|fail/.test(state) ? "state-waiting" : "state-none";
 
 export const ago = (ms: number) => {
   const m = Math.floor(ms / 60_000);

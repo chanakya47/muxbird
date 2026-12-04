@@ -1,6 +1,6 @@
 // Run: node src/chats.test.ts
 import assert from "node:assert/strict";
-import { ago, openChats, recentChats, resumeCommand, stepChat, isHidden, setHidden, type PastChat } from "./chats.ts";
+import { ago, openChats, recentChats, resumeCommand, stepChat, isHidden, setHidden, jobDot, type PastChat } from "./chats.ts";
 
 assert.equal(resumeCommand({ id: "ab-1_2", kind: "claude" }), "claude --resume ab-1_2");
 assert.equal(resumeCommand({ id: "ab", kind: "codex" }), "codex resume ab");
@@ -28,4 +28,7 @@ assert.equal(stepChat(["a"], "a", 1), null);
   hidden = setHidden(hidden, chat, false);
   assert.ok(!isHidden(hidden, chat));
 }
+assert.equal(resumeCommand({ id: "x-1", kind: "claude", attach: "ab12" }), "claude attach ab12");
+assert.equal(resumeCommand({ id: "x-1", kind: "claude", attach: "ab; rm" }), null);
+assert.deepEqual(["working", "done", "blocked", undefined, "odd"].map(jobDot), ["state-working", "state-done", "state-waiting", "state-none", "state-none"]);
 console.log("chats self-check ok");

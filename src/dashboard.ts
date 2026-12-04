@@ -3,7 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { cfg } from "./configmodel";
 import { createOverlay, button, h } from "./overlay";
-import { buckets, sinceFirst, codexLimits, countdown, currentWindow, groupRows, money, short, sinceDays, sumRows, type By, type Group, type History } from "./usagehist";
+import { buckets, sinceFirst, codexLimits, countdown, currentWindow, groupRows, money, short, sinceDays, sumRows, claudeUse, statsCache, dayKey, type By, type Group, type History, type Row } from "./usagehist";
 import { logError } from "./log";
 
 let data: History | null = null;
@@ -28,7 +28,7 @@ export async function openDashboard() {
   }
 }
 
-function chart({ unit, list }: ReturnType<typeof buckets>): Element {
+function chart({ unit, list }: ReturnType<typeof buckets>, priced: boolean): Element {
   const NS = "http://www.w3.org/2000/svg";
   const el = (tag: string, attrs: Record<string, string | number>, text?: string) => {
     const n = document.createElementNS(NS, tag);
@@ -43,12 +43,28 @@ function chart({ unit, list }: ReturnType<typeof buckets>): Element {
   list.forEach(({ key, sum }, i) => {
     const bh = sum.tokens ? Math.max(1, (sum.tokens / max) * H) : 0;
     const bar = el("rect", { x: i * step + 1, y: H - bh, width: Math.max(1, step - 2), height: bh, class: "dash-bar" });
-    bar.append(el("title", {}, `${unit === "week" ? "Week of " : ""}${key}: ${sum.tokens ? `${short(sum.tokens)} tokens, ~${money(sum.cost)}` : "nothing"}`));
+    bar.append(el("title", {}, `${unit === "week" ? "Week of " : ""}${key}: ${sum.tokens ? `${short(sum.tokens)} tokens${priced ? `, ~${money(sum.cost)}` : ""}` : "nothing"}`));
     svg.append(bar);
     // the last label would run off the edge
     if (i % every === 0 && i * step < W - 40) svg.append(el("text", { x: i * step + 2, y: H + 12, class: "dash-axis" }, unit === "month" ? key : key.slice(5)));
   });
   return svg;
+}
+
+function modelTable(models: { model: string; tokens: number; cost: number }[]): HTMLElement {
+  const box = h("div", "dash-table");
+  box.append(h("div", "dash-h", "By model"));
+  const t = h("table");
+  const head = h("tr");
+  for (const c of ["model", "tokens", "~cost"]) head.append(h("th", "", c));
+  t.append(head);
+  for (const m of models) {
+    const tr = h("tr");
+    tr.append(h("td", "dash-name", m.model), h("td", "", short(m.tokens)), h("td", "", money(m.cost)));
+    t.append(tr);
+  }
+  box.append(t);
+  return box;
 }
 
 function table(title: string, by: By, groups: Group[]): HTMLElement {
@@ -76,7 +92,10 @@ function render() {
   clearInterval(timer);
   const prices = cfg().usage.prices;
   const now = Date.now();
-  const from = days ? sinceDays(now, days) : sinceFirst(data.rows, now); // 0 = all time
+  const stats = statsCache(data.stats);
+  const use = stats ? claudeUse(stats, data.rows, days ? dayKey(sinceDays(now, days)) : "", prices) : null;
+  const oldest = !days && use?.first ? new Date(`${use.first}T00:00`).getTime() : Infinity;
+  const from = days ? sinceDays(now, days) : Math.min(sinceFirst(data.rows, now), oldest); // 0 = all time
   const rows = data.rows.filter((r) => r.t >= from);
   const sum = sumRows(rows, prices);
 
@@ -87,11 +106,26 @@ function render() {
     tabs.append(b);
   }
   const totals = h("div", "dash-totals");
-  for (const [label, value] of [["input", short(sum.input)], ["output", short(sum.output)], ["cache read", short(sum.cacheRead)], ["cache write", short(sum.cacheWrite + sum.cacheWrite1h)], ["estimated cost", money(sum.cost)]]) {
+  const split = use ? use.split : sum;
+  const cards: [string, string][] = [];
+  if (use) cards.push(["Claude Code tokens", short(use.total)]);
+  cards.push(["input", short(split.input)], ["output", short(split.output)], ["cache read", short(split.cacheRead)], ["cache write", short(split.cacheWrite + split.cacheWrite1h)]);
+  cards.push(["at API prices", `≈ ${money(use ? use.cost : sum.cost)}`]);
+  for (const [label, value] of cards) {
     const card = h("div", "dash-card");
     card.append(h("b", "", value), h("span", "", label));
     totals.append(card);
   }
+  const codexRows = rows.filter((r) => r.kind === "codex");
+  const once = rows.filter((r) => r.kind === "claude").map((r): Row => ({ ...r, ...(r.once ?? r) }));
+  const notes = h("div");
+  const note = (text: string) => notes.append(h("div", "dash-note", text));
+  note(use ? (days ? "Counted as Claude Code's /stats counts this period: from your chat files." : `Claude Code's own totals (its /stats records; days after ${stats!.lastComputedDate} from your chat files).`)
+    : "Claude Code has no stats records here yet: counted from your chat files.");
+  if (use?.cut) note(`/stats reads only the last 100 MB of a very large chat file for a period, so ${short(use.cut)} tokens are left out here too. All time includes them.`);
+  note("≈ cost at API prices. On a Claude subscription you pay your plan, not this.");
+  note(`/stats adds an answer's usage once per saved block, and so does this. Counting each answer once, the chat files still on disk come to ≈ ${money(sumRows(once, prices).cost)} for this period.`);
+  if (use && codexRows.length) { const c = sumRows(codexRows, prices); note(`Codex (its own logs, not in the figures above): ${short(c.tokens)} tokens${c.cost ? `, ≈ ${money(c.cost)}` : " (no price set for its model)"}.`); }
 
   const windowBox = h("div", "dash-window");
   const w = currentWindow(data.rows, now);
@@ -121,15 +155,21 @@ function render() {
   const head = h("div", "dash-head");
   head.append(h("div", "ov-title", "Usage"), tabs, button("×", () => view.close(), "about-close"));
   const body: Element[] = [head, totals];
-  if (!rows.length) body.push(h("div", "dash-note", data.rows.length ? "Nothing in this period." : "No Claude Code or Codex session files found yet."));
+  if (!rows.length && !use?.total) body.push(h("div", "dash-note", data.rows.length ? "Nothing in this period." : "No Claude Code or Codex session files found yet."));
   else {
-    if (days !== 1) body.push(chart(buckets(rows, from, now, prices)));
-    body.push(table("By agent", "agent", groupRows(rows, "agent", prices)), table("By model", "model", groupRows(rows, "model", prices)),
+    if (days !== 1) {
+      const zero = { input: 0, output: 0, cacheWrite: 0, cacheWrite1h: 0, cacheRead: 0 };
+      const daily = use ? [...use.days].map(([day, n]): Row => ({ ...zero, input: n, t: new Date(`${day}T12:00`).getTime(), kind: "claude", model: "", cwd: "", chat: "", title: "", msgs: 0 })) : [];
+      body.push(chart(buckets(use ? [...daily, ...codexRows] : rows, from, now, prices), !use));
+    }
+    if (use) body.push(modelTable(use.models));
+    body.push(h("div", "dash-note", "Below: from chat files still on disk (they need not add up to the totals above)."));
+    body.push(table("By agent", "agent", groupRows(rows, "agent", prices)), ...(use ? [] : [table("By model", "model", groupRows(rows, "model", prices))]),
       table("By project", "project", groupRows(rows, "project", prices)), table("By chat", "chat", groupRows(rows, "chat", prices)));
   }
-  body.splice(2, 0, windowBox, codex);
-  const foot = `Cost = estimate at API list prices (usage.prices in muxbird.json); subscriptions are billed differently.` +
-    (sum.unpriced.length ? ` No price for: ${sum.unpriced.join(", ")}.` : "") + ` Read from ${data.files} files${data.skipped ? `, ${data.skipped} skipped` : ""}. Nothing leaves this PC.`;
+  body.splice(2, 0, notes, windowBox, codex);
+  const foot = `Prices: usage.prices in muxbird.json.` +
+    ((use?.unpriced ?? sum.unpriced).length ? ` No price for: ${(use?.unpriced ?? sum.unpriced).join(", ")}.` : "") + ` Read from ${data.files} files${data.skipped ? `, ${data.skipped} skipped` : ""}. Nothing leaves this PC.`;
   body.push(h("div", "dash-note", foot));
   const scroll = view.el.scrollTop;
   view.el.replaceChildren(...body);

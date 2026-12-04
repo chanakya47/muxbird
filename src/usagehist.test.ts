@@ -1,6 +1,6 @@
 // Run: node src/usagehist.test.ts
 import assert from "node:assert/strict";
-import { buckets, sinceFirst, codexLimits, countdown, currentWindow, dayKey, groupRows, sinceDays, sumRows, type Row } from "./usagehist.ts";
+import { claudeUse, statsCache, buckets, sinceFirst, codexLimits, countdown, currentWindow, dayKey, groupRows, sinceDays, sumRows, type Row } from "./usagehist.ts";
 
 const prices = { m: { input: 1, output: 2, cacheWrite: 0, cacheWrite1h: 0, cacheRead: 0 } };
 const at = (h: number, min = 0, day = 4) => new Date(2026, 11, day, h, min).getTime();
@@ -52,4 +52,27 @@ console.log("usage history self-check ok");
   assert.deepEqual([months.unit, months.list.length, months.list[0].key, months.list[1].sum.msgs, months.list[2].sum.msgs], ["month", 24, "2025-01", 0, 1]);
   assert.equal(months.list.reduce((n, b) => n + b.sum.msgs, 0), 3);
   console.log("usage buckets self-check ok");
+}
+
+// Claude's own totals: a stats-cache sample; days up to lastComputedDate from it, later days from the transcripts
+{
+  const stats = statsCache({
+    version: 5, lastComputedDate: "2026-12-02",
+    dailyModelTokens: [{ date: "2026-11-01", tokensByModel: { m: 1000 } }, { date: "2026-12-02", tokensByModel: { m: 200, x: 50 } }],
+    modelUsage: { m: { inputTokens: 100, outputTokens: 300, cacheReadInputTokens: 700, cacheCreationInputTokens: 100 }, x: { inputTokens: 50, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 } },
+  })!;
+  const r = (day: number, o: Partial<Row> = {}) => row(new Date(2026, 11, day, 12).getTime(), { input: 10, output: 20, ...o });
+  const rows = [r(2), r(3), r(4), r(4, { kind: "codex" })]; // the 2nd is already in the cache; Codex isn't Claude
+  const all = claudeUse(stats, rows, "", prices);
+  assert.equal(all.total, 1250 + 60);
+  assert.deepEqual([all.split.input, all.split.output, all.split.cacheRead, all.split.cacheWrite], [170, 340, 700, 100]);
+  assert.equal(all.first, "2026-11-01");
+  const week = claudeUse(stats, rows, "2026-11-28", prices);
+  // a range comes from the chat files, not the cache, and skips what /stats doesn't read of a very large file
+  assert.deepEqual([week.total, week.days.get("2026-12-02"), week.days.get("2026-12-03"), week.cut], [90, 30, 30, 0]);
+  const cut = claudeUse(stats, [r(3, { older: { input: 4, output: 0, cacheWrite: 0, cacheWrite1h: 0, cacheRead: 0 } }), r(3, { model: "x" })], "2026-11-28", prices);
+  assert.deepEqual([cut.total, cut.split.input, cut.cut, cut.unpriced], [56, 16, 4, ["x"]]);
+  assert.equal(statsCache({ junk: 1 }), null);
+  assert.equal(statsCache(undefined), null);
+  console.log("claude stats self-check ok");
 }

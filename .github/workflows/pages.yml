@@ -1,13 +1,12 @@
 name: Website
 
-# Publishes the folder `site/` (plain HTML + CSS, no build step) with GitHub Pages on every push to main and every
-# release tag. No `paths:` filter: it never fires for the force-pushed single-commit releases.
+# Publishes the folder `site/` (plain HTML + CSS, no build step) with GitHub Pages on every push to main (the
+# github-pages environment accepts only main, so tags don't trigger it). No `paths:` filter: it never fires for the force-pushed single-commit releases.
 # One-time setup (when the repository goes public): Settings → Pages → Source: "GitHub Actions", and the repository
 # variable PAGES_ENABLED = true. Until then the job is skipped (a private repository on a free plan has no Pages).
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -17,7 +16,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: false # a refused or failed tag run must not stop the main one
+  cancel-in-progress: true
 
 jobs:
   deploy:

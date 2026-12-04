@@ -1,7 +1,7 @@
 import { addPrompt, touched } from "./queuerunner";
 import { startTime, whyNoQueue } from "./queue";
 import { newFromTemplate } from "./templateui";
-import { groupRows, sinceDays, sumRows, type By, type History, type Sum } from "./usagehist";
+import { groupRows, sinceDays, sumRows, claudeUse, statsCache, dayKey, type By, type History, type Sum } from "./usagehist";
 import { pastChats } from "./chattree";
 // Handles requests from the `mb` CLI (forwarded by the Rust pipe server as `api-request`).
 // Surface ids are the PTY ids — the same value as $env:MUXBIRD_SURFACE_ID in the shell.
@@ -118,6 +118,17 @@ async function usageReport(days: number, by: string) { // days 0 = all time
   const rows = history.rows.filter((r) => r.t >= from);
   const prices = cfg().usage.prices;
   const pick = (s: Sum) => ({ input: s.input, output: s.output, cacheRead: s.cacheRead, cacheWrite: s.cacheWrite + s.cacheWrite1h, tokens: s.tokens, cost: Math.round(s.cost * 10000) / 10000, messages: s.msgs });
+  const stats = statsCache(history.stats);
+  if (stats) {
+    // Claude: its own records, as the dashboard and /stats show them
+    const use = claudeUse(stats, history.rows, days ? dayKey(from) : "", prices);
+    const codex = sumRows(rows.filter((r) => r.kind === "codex"), prices);
+    const split = { input: use.split.input, output: use.split.output, cacheRead: use.split.cacheRead, cacheWrite: use.split.cacheWrite + use.split.cacheWrite1h };
+    const total = { ...split, tokens: use.total + codex.tokens, cost: Math.round((use.cost + codex.cost) * 100) / 100 };
+    const list = by === "model" ? use.models.map((m) => ({ name: m.model, tokens: m.tokens, cost: Math.round(m.cost * 10000) / 10000 })).concat(groupRows(rows.filter((r) => r.kind === "codex"), "model", prices).map((g) => ({ name: g.label, tokens: g.tokens, cost: g.cost })))
+      : groupRows(rows, by as By, prices).map((g) => ({ name: g.label, ...pick(g) }));
+    return { note: `Claude from its /stats records${by === "model" ? "" : "; these rows from chat files still on disk"}; cost at API list prices, not what a subscription charges`, days, by, total, rows: list };
+  }
   return { note: "estimate from your local session files; cost at API list prices", days, by, total: pick(sumRows(rows, prices)), rows: groupRows(rows, by as By, prices).map((g) => ({ name: g.label, ...pick(g) })) };
 }
 

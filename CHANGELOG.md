@@ -3,6 +3,19 @@
 All notable changes to Muxbird are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.7.2] — Your chats, and Claude's own numbers
+
+### Fixed
+- The chat list under a workspace shows your chats from Claude Code's agents view for that folder, under the same
+  names and states, and nothing else. Clicking one runs `claude attach`. (Without an agents view, session history is
+  shown and says so; only then are past Codex chats listed.)
+- Claude usage now matches Claude Code's `/stats`: totals come from its own records, and chat files are counted the
+  way it counts them. Earlier versions showed about a third of those figures. The 7 and 30 day views follow `/stats` too, including its habit of reading only the
+  last 100 MB of a very large chat file; the dashboard says when that leaves something out.
+
+### Changed
+- The cost line says it is what the API would charge, not your subscription, and gives the once-per-answer figure too.
+
 ## [1.7.1] — A simpler chat list
 
 ### Changed

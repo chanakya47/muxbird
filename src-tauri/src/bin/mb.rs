@@ -577,8 +577,12 @@ fn print_report(data: &Value) {
     let period = if days == 0 { "all time".to_string() } else { format!("last {days} day(s)") };
     println!("{period} by {} (estimate; cost at API list prices)", data["by"].as_str().unwrap_or(""));
     let line = |name: &str, r: &Value| {
-        println!("{:<44} in {:>11}  out {:>10}  cache {:>12}  ~${:.2}", name, r["input"].as_u64().unwrap_or(0), r["output"].as_u64().unwrap_or(0),
-            r["cacheRead"].as_u64().unwrap_or(0) + r["cacheWrite"].as_u64().unwrap_or(0), r["cost"].as_f64().unwrap_or(0.0));
+        // a split Claude does not record is left out, not printed as 0
+        let cost = r["cost"].as_f64().unwrap_or(0.0);
+        match r["input"].as_u64() {
+            Some(input) => println!("{:<44} in {:>11}  out {:>10}  cache {:>12}  ~${:.2}", name, input, r["output"].as_u64().unwrap_or(0), r["cacheRead"].as_u64().unwrap_or(0) + r["cacheWrite"].as_u64().unwrap_or(0), cost),
+            None => println!("{:<44} tokens {:>13}  ~${:.2}", name, r["tokens"].as_u64().unwrap_or(0), cost),
+        }
     };
     for r in data["rows"].as_array().into_iter().flatten() {
         let name: String = r["name"].as_str().unwrap_or("").chars().take(44).collect();

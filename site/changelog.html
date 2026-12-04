@@ -49,6 +49,11 @@
     <article class="prose">
 <h1 id="changelog">Changelog</h1>
 <p>All notable changes to Muxbird are listed here. The format follows Keep a Changelog, and versions follow Semantic Versioning.</p>
+<h2 id="1.7.2-your-chats-and-claude-s-own-numbers">[1.7.2] — Your chats, and Claude's own numbers</h2>
+<h3 id="fixed">Fixed</h3>
+<ul><li>The chat list under a workspace shows your chats from Claude Code's agents view for that folder, under the same names and states, and nothing else. Clicking one runs <code>claude attach</code>. (Without an agents view, session history is shown and says so; only then are past Codex chats listed.)</li><li>Claude usage now matches Claude Code's <code>/stats</code>: totals come from its own records, and chat files are counted the way it counts them. Earlier versions showed about a third of those figures. The 7 and 30 day views follow <code>/stats</code> too, including its habit of reading only the last 100 MB of a very large chat file; the dashboard says when that leaves something out.</li></ul>
+<h3 id="changed">Changed</h3>
+<ul><li>The cost line says it is what the API would charge, not your subscription, and gives the once-per-answer figure too.</li></ul>
 <h2 id="1.7.1-a-simpler-chat-list">[1.7.1] — A simpler chat list</h2>
 <h3 id="changed">Changed</h3>
 <ul><li>The chat list is closed by default, and &quot;Recent&quot; inside it too. Click to open, click to close; Alt+Shift+Right/Left does the same for the active workspace. At most 5 recent chats, then &quot;more…&quot;.</li><li>Recent chats follow what Claude Code's own <code>/resume</code> list shows: continued copies, headless (<code>claude -p</code>) runs and sidechain files are gone, and the age is that of the last message. Forks Claude lists separately stay separate.</li></ul>

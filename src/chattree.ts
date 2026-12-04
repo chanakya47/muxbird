@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { allSurfaces, chatName, tabLabel, type Surface } from "./panes";
 import { AGENT_INFO } from "./agents";
 import { cfg } from "./configmodel";
-import { openChats, recentChats, resumeCommand, SHOWN_RECENT, ago, stepChat, isHidden, setHidden, type Hidden, type PastChat } from "./chats";
+import { openChats, recentChats, resumeCommand, SHOWN_RECENT, ago, stepChat, isHidden, setHidden, jobDot, type Hidden, type PastChat } from "./chats";
 import {
   workspaces, activeId, activeWorkspace, activePane, currentSurface, selectWorkspace, focusSurface, closeSurface, newTab,
   whenReady, type Workspace,
@@ -44,7 +44,7 @@ export async function refreshChats() {
 
 export function startChatTree(render: () => void) {
   rerender = render;
-  setInterval(refreshChats, 15_000);
+  setInterval(refreshChats, 2_000); // Claude's job files are small and cached by their time stamps
   // "waiting 3m" counts up
   setInterval(() => { if (workspaces.some((w) => allSurfaces(w.root).some((s) => s.agent?.state === "waiting"))) rerender(); }, 30_000);
   setTimeout(refreshChats, 1500);
@@ -83,19 +83,25 @@ function recentMenu(chat: PastChat) {
 export const openLabel = (s: Surface) => chatName(s) ?? tabLabel(s);
 
 /** A new tab in the workspace's active pane that runs `command` once the shell is ready. */
-export async function openInNewTab(ws: Workspace, command: string | null, cwd?: string) {
+export async function openInNewTab(ws: Workspace, command: string | null, cwd?: string, made?: (surfaceId: string) => void) {
   selectWorkspace(ws.id);
   const pane = activePane(ws);
   if (!pane) return;
   const s = await newTab(ws, pane, cwd ? { cwd } : {});
+  made?.(s.id);
   if (!command || s.kind !== "terminal") return;
   await whenReady(s);
   if (!s.exited) await invoke("pty_write", { id: s.id, data: command + "\r" }); // the user clicked it
 }
 
+const attached = new Map<string, string>(); // job id → the tab we attached it in
+
 export function resume(ws: Workspace, chat: PastChat) {
   const cmd = resumeCommand(chat);
-  if (cmd) openInNewTab(ws, cmd, chat.cwd).catch((e) => logError("resume chat", e, "warn"));
+  if (!cmd) return;
+  const tab = chat.attach && attached.get(chat.attach);
+  if (tab && workspaces.some((w) => allSurfaces(w.root).some((s) => s.id === tab && s.kind === "terminal" && !s.exited))) return focusSurface(tab);
+  openInNewTab(ws, cmd, chat.cwd, (id) => { if (chat.attach) attached.set(chat.attach, id); }).catch((e) => logError("resume chat", e, "warn"));
 }
 
 export function stepOpenChat(step: 1 | -1) {
@@ -187,7 +193,9 @@ export function renderTree(ws: Workspace, badge: (surfaceId: string) => string):
   }
   const past = pastChats(ws);
   if (past.length) {
-    const head = h("button", "tree-line tree-head", `Recent ${ws.recentOpen ? "▾" : "▸"}`);
+    // no job id on any Claude chat = this Claude Code has no agents view
+    const history = past.some((c) => c.kind === "claude") && !past.some((c) => c.attach);
+    const head = h("button", "tree-line tree-head", `Recent ${ws.recentOpen ? "▾" : "▸"}${history ? " — from /resume history" : ""}`);
     head.type = "button";
     head.setAttribute("aria-expanded", String(!!ws.recentOpen));
     act(head, () => { ws.recentOpen = !ws.recentOpen; changed(); });
@@ -195,6 +203,8 @@ export function renderTree(ws: Workspace, badge: (surfaceId: string) => string):
     if (ws.recentOpen) {
       for (const c of past.slice(0, SHOWN_RECENT)) {
         const row = line("past", c.title, `${c.kind === "codex" ? "X " : ""}${ago(Date.now() - c.updated)}`, () => resume(ws, c));
+        if (c.attach) row.prepend(h("span", `agent-dot ${jobDot(c.state)}`));
+        row.title = c.state ? `${c.title} (${c.state})` : c.title;
         row.addEventListener("contextmenu", (e) => { e.preventDefault(); e.stopPropagation(); recentMenu(c); });
         box.append(row);
       }

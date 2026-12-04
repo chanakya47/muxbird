@@ -15,6 +15,10 @@ pub struct Chat {
     pub kind: &'static str,
     pub title: String,
     pub updated: u64, // ms
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attach: Option<String>, // id for `claude attach` (a chat in Claude's agents view)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
 }
 
 fn stamp(p: &Path) -> Option<(u64, u64)> {
@@ -148,11 +152,50 @@ fn claude_chats(projects: &Path, cwd: &str) -> Vec<Chat> {
         if info.next.as_ref().is_some_and(|n| dir.join(format!("{n}.jsonl")).is_file()) {
             return None;
         }
-        Some(Chat { id: info.id, kind: "claude", title: info.title, updated })
+        Some(Chat { id: info.id, kind: "claude", title: info.title, updated, attach: None, state: None })
     }).collect();
     out.sort_by_key(|c| std::cmp::Reverse(c.updated));
     out.truncate(40);
     out
+}
+
+static JOBS: Mutex<Option<HashMap<PathBuf, (String, Chat)>>> = Mutex::new(None);
+
+/// Claude Code's own list (the agents view): one `jobs/<id>/state.json` per chat, with the folder it belongs to.
+/// Read-only. A file caught half-written or locked keeps its last good reading; a removed folder drops out.
+/// None = no `jobs` folder (a Claude Code without the agents view).
+fn claude_jobs(jobs: &Path) -> Option<Vec<(String, Chat)>> {
+    let dirs = std::fs::read_dir(jobs).ok()?;
+    let mut guard = JOBS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let last = guard.get_or_insert_with(HashMap::new);
+    Some(dirs.flatten().filter_map(|e| {
+        let short = e.file_name().to_str().filter(|s| crate::usage::plain_id(s))?.to_string();
+        let file = e.path().join("state.json");
+        if !file.is_file() {
+            last.remove(&file);
+            return None;
+        }
+        match job(&file, short) {
+            Some(found) => {
+                last.insert(file, found.clone());
+                Some(found)
+            }
+            None => last.get(&file).cloned(),
+        }
+    }).collect())
+}
+
+/// (folder, chat) of one state.json.
+fn job(file: &Path, short: String) -> Option<(String, Chat)> {
+    let mut text = String::new();
+    std::fs::File::open(file).ok()?.take(4 * 1024 * 1024).read_to_string(&mut text).ok()?;
+    let v: Value = serde_json::from_str(&text).ok()?;
+    let id = v["sessionId"].as_str().filter(|s| crate::usage::plain_id(s))?.to_string();
+    let cwd = v["cwd"].as_str()?.to_string();
+    let title = v["name"].as_str().map(tidy).filter(|n| !n.is_empty()).unwrap_or_else(|| short.clone());
+    let updated = v["updatedAt"].as_str().and_then(iso_ms).or_else(|| stamp(file).map(|s| s.0)).unwrap_or(0);
+    let state = v["state"].as_str().map(tidy);
+    Some((cwd, Chat { id, kind: "claude", title, updated, attach: Some(short), state }))
 }
 
 /// A Codex rollout: session id, first prompt, folder.
@@ -185,9 +228,14 @@ fn same_dir(a: &str, b: &str) -> bool {
 pub fn chats_for(home: &Path, cwds: &[String]) -> HashMap<String, Vec<Chat>> {
     let mut codex: Vec<(u64, Info)> = codex_files(&home.join(".codex").join("sessions")).iter().filter_map(|p| cached(p, || codex_meta(p))).collect();
     codex.sort_by_key(|(t, _)| std::cmp::Reverse(*t));
+    let jobs = claude_jobs(&home.join(".claude").join("jobs"));
     cwds.iter().take(100).map(|cwd| {
-        let mut all = claude_chats(&home.join(".claude").join("projects"), cwd);
-        all.extend(codex.iter().filter(|(_, i)| same_dir(&i.cwd, cwd)).take(40).map(|(t, i)| Chat { id: i.id.clone(), kind: "codex", title: i.title.clone(), updated: *t }));
+        let mut all: Vec<Chat> = match &jobs {
+            Some(list) => list.iter().filter(|(dir, _)| same_dir(dir, cwd)).map(|(_, c)| c.clone()).collect(),
+            None => claude_chats(&home.join(".claude").join("projects"), cwd), // older Claude Code: /resume's history
+        };
+        // with an agents view the list is exactly that view; Codex chats are listed only where there is none
+        all.extend(codex.iter().filter(|_| jobs.is_none()).filter(|(_, i)| same_dir(&i.cwd, cwd)).take(40).map(|(t, i)| Chat { id: i.id.clone(), kind: "codex", title: i.title.clone(), updated: *t, attach: None, state: None }));
         all.sort_by_key(|c| std::cmp::Reverse(c.updated));
         (cwd.clone(), all)
     }).collect()
@@ -219,6 +267,7 @@ pub fn agents_on_path(names: Vec<String>) -> Vec<String> {
 struct Entry {
     id: String, // Claude message id: the same answer copied into a resumed session counts once
     t: u64,     // ms
+    at: u64,    // where its line starts in the file
     model: String,
     tokens: Tokens,
 }
@@ -228,7 +277,6 @@ struct FileUsage {
     offset: u64,
     partial: Vec<u8>,
     entries: Vec<Entry>,
-    index: HashMap<String, usize>, // message id → entry (streamed pieces repeat the usage; the last one wins)
     cwd: String,
     title: String,
     custom: bool,
@@ -269,7 +317,7 @@ pub fn iso_ms(s: &str) -> Option<u64> {
 }
 
 impl FileUsage {
-    fn claude_line(&mut self, line: &str) {
+    fn claude_line(&mut self, line: &str, at: u64) {
         if line.contains("-title\"") && line.len() < 4096 {
             if let Ok(v) = serde_json::from_str::<Value>(line) {
                 if v["type"] == "custom-title" {
@@ -301,18 +349,14 @@ impl FileUsage {
         }
         let u = &l.message.usage;
         let n = |k: &str| u[k].as_u64().unwrap_or(0);
-        let (w5, w1h) = match u.get("cache_creation") {
-            Some(c) if c.is_object() => (c["ephemeral_5m_input_tokens"].as_u64().unwrap_or(0), c["ephemeral_1h_input_tokens"].as_u64().unwrap_or(0)),
-            _ => (n("cache_creation_input_tokens"), 0),
-        };
+        // the total is `cache_creation_input_tokens` (what /stats adds up); the per-lifetime fields only say how it splits
+        let part = |k: &str| u["cache_creation"][k].as_u64().unwrap_or(0);
+        let write = u["cache_creation_input_tokens"].as_u64().unwrap_or_else(|| part("ephemeral_5m_input_tokens") + part("ephemeral_1h_input_tokens"));
+        let w1h = part("ephemeral_1h_input_tokens").min(write);
+        let w5 = write - w1h;
         let tokens = Tokens { input: n("input_tokens"), output: n("output_tokens"), cache_write: w5, cache_write1h: w1h, cache_read: n("cache_read_input_tokens") };
-        match self.index.get(&l.message.id) {
-            Some(&i) => self.entries[i].tokens = tokens,
-            None => {
-                self.index.insert(l.message.id.clone(), self.entries.len());
-                self.entries.push(Entry { id: l.message.id, t, model: l.message.model, tokens });
-            }
-        }
+        // every saved line, as Claude's /stats counts them; history_of also keeps a once-per-answer figure
+        self.entries.push(Entry { id: l.message.id, t, at, model: l.message.model, tokens });
     }
 
     /// Codex writes the session's running total: each event adds the difference to the one before.
@@ -353,7 +397,7 @@ impl FileUsage {
                 self.total = total;
                 if d != Tokens::default() {
                     let model = if self.model.is_empty() { "codex".to_string() } else { self.model.clone() };
-                    self.entries.push(Entry { id: String::new(), t, model, tokens: d });
+                    self.entries.push(Entry { id: String::new(), t, at: 0, model, tokens: d });
                 }
             }
             _ => {}
@@ -383,8 +427,9 @@ impl FileUsage {
             if line.last() != Some(&b'\n') {
                 break; // still being written: kept for next time
             }
+            let at = self.offset - line.len() as u64;
             let text = String::from_utf8_lossy(&line);
-            if codex { self.codex_line(text.trim_end()) } else { self.claude_line(text.trim_end()) }
+            if codex { self.codex_line(text.trim_end()) } else { self.claude_line(text.trim_end(), at) }
             line.clear();
         }
         self.partial = line;
@@ -402,7 +447,9 @@ pub struct Row {
     pub title: String,
     pub msgs: u32,
     #[serde(flatten)]
-    pub tokens: Tokens,
+    pub tokens: Tokens, // Claude: summed over every saved line (what /stats shows)
+    pub once: Tokens,   // each answer counted once (what the API would see)
+    pub older: Tokens,  // the part of `tokens` that /stats' 7 and 30 day views don't read (see STATS_TAIL)
 }
 
 #[derive(Serialize, Default)]
@@ -414,10 +461,13 @@ pub struct History {
     pub files: usize,
     pub skipped: usize,
     pub ms: u64,
+    pub stats: Option<Value>, // Claude Code's own stats-cache.json
 }
 
 static HISTORY: Mutex<Option<HashMap<PathBuf, FileUsage>>> = Mutex::new(None);
 const BUCKET: u64 = 15 * 60 * 1000;
+// Claude Code 2.1.336 reads only this much from the end of a chat file for its 7 and 30 day views.
+const STATS_TAIL: u64 = 100 * 1024 * 1024;
 
 fn walk_jsonl(dir: &Path, depth: u8, out: &mut Vec<PathBuf>) {
     let Ok(rd) = std::fs::read_dir(dir) else { return };
@@ -467,17 +517,16 @@ fn history_of(home: &Path, cache: &mut HashMap<PathBuf, FileUsage>) -> History {
     let mut rows: HashMap<(u64, &'static str, String, String, String), Row> = HashMap::new();
     let mut done: Vec<(PathBuf, bool, FileUsage, bool)> = lanes.into_iter().flatten().collect();
     done.sort_by(|a, b| a.0.cmp(&b.0)); // ties between copies resolve the same way every run
-    // one copy per answer id across all files: the one with the most output (a copy can be an earlier, partial one)
-    let mut best: HashMap<&str, (usize, u64)> = HashMap::new();
+    // one line per answer id across all files: the one with the most output (a copy can be an earlier, partial one)
+    let mut best: HashMap<&str, (usize, usize, u64)> = HashMap::new();
     for (i, (_, _, state, ok)) in done.iter().enumerate() {
-        for e in state.entries.iter().filter(|e| *ok && !e.id.is_empty()) {
-            let b = best.entry(&e.id).or_insert((i, e.tokens.output));
-            if e.tokens.output > b.1 {
-                *b = (i, e.tokens.output);
+        for (j, e) in state.entries.iter().enumerate().filter(|(_, e)| *ok && !e.id.is_empty()) {
+            let b = best.entry(&e.id).or_insert((i, j, e.tokens.output));
+            if e.tokens.output > b.2 {
+                *b = (i, j, e.tokens.output);
             }
         }
     }
-    let mut counted = std::collections::HashSet::new();
     for (i, (path, cx, state, ok)) in done.iter().enumerate() {
         let (cx, ok) = (*cx, *ok);
         if !ok {
@@ -487,16 +536,20 @@ fn history_of(home: &Path, cache: &mut HashMap<PathBuf, FileUsage>) -> History {
         out.files += 1;
         let kind = if cx { "codex" } else { "claude" };
         let chat = path.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string();
-        for e in &state.entries {
-            if !e.id.is_empty() && (best[e.id.as_str()].0 != i || !counted.insert(e.id.as_str())) {
-                continue;
-            }
+        for (j, e) in state.entries.iter().enumerate() {
+            let first = e.id.is_empty() || best.get(e.id.as_str()).is_some_and(|b| (b.0, b.1) == (i, j));
             let t = e.t - e.t % BUCKET;
             let row = rows.entry((t, kind, e.model.clone(), chat.clone(), state.cwd.clone())).or_insert_with(|| Row {
-                t, kind, model: e.model.clone(), cwd: state.cwd.clone(), chat: chat.clone(), title: state.title.clone(), msgs: 0, tokens: Tokens::default(),
+                t, kind, model: e.model.clone(), cwd: state.cwd.clone(), chat: chat.clone(), title: state.title.clone(), msgs: 0, tokens: Tokens::default(), once: Tokens::default(), older: Tokens::default(),
             });
-            row.msgs += 1;
             row.tokens.add(&e.tokens);
+            if !cx && state.offset > STATS_TAIL && e.at <= state.offset - STATS_TAIL {
+                row.older.add(&e.tokens);
+            }
+            if first {
+                row.msgs += 1;
+                row.once.add(&e.tokens);
+            }
         }
         if let Some((at, limits)) = &state.limits {
             if *at > out.codex_limits_at {
@@ -505,7 +558,8 @@ fn history_of(home: &Path, cache: &mut HashMap<PathBuf, FileUsage>) -> History {
             }
         }
     }
-    drop((best, counted));
+    drop(best);
+    out.stats = std::fs::read_to_string(home.join(".claude").join("stats-cache.json")).ok().and_then(|s| serde_json::from_str(&s).ok());
     cache.extend(done.into_iter().filter(|d| d.3).map(|d| (d.0, d.2)));
     out.rows = rows.into_values().collect();
     out.rows.sort_by_key(|r| r.t);
@@ -538,7 +592,7 @@ mod tests {
     }
 
     #[test]
-    fn usage_history_counts_each_answer_once_and_only_reads_new_bytes() {
+    fn usage_history_counts_lines_like_stats_and_answers_once_and_only_reads_new_bytes() {
         let home = tmp("usage");
         let dir = home.join(".claude").join("projects").join("p");
         std::fs::create_dir_all(dir.join("s1").join("subagents")).unwrap();
@@ -550,15 +604,15 @@ mod tests {
         std::fs::write(dir.join("broken.jsonl"), [0xffu8, 0xfe, b'\n']).unwrap();
         let mut cache = HashMap::new();
         let h = history_of(&home, &mut cache);
-        assert_eq!((h.rows.iter().map(|r| r.tokens.output).sum::<u64>(), h.rows.iter().map(|r| r.msgs).sum::<u32>()), (12, 2));
+        assert_eq!((h.rows.iter().map(|r| r.tokens.output).sum::<u64>(), h.rows.iter().map(|r| r.once.output).sum::<u64>(), h.rows.iter().map(|r| r.msgs).sum::<u32>()), (22, 12, 2));
         // appended: half a line is not counted until it is whole
         let more = line("c", "2026-12-04T11:00:00.000Z", 100);
         let mut f = std::fs::OpenOptions::new().append(true).open(dir.join("s1.jsonl")).unwrap();
         use std::io::Write;
         write!(f, "{}", &more[..40]).unwrap();
-        assert_eq!(history_of(&home, &mut cache).rows.iter().map(|r| r.tokens.output).sum::<u64>(), 12);
+        assert_eq!(history_of(&home, &mut cache).rows.iter().map(|r| r.tokens.output).sum::<u64>(), 22);
         write!(f, "{}\n", &more[40..]).unwrap();
-        assert_eq!(history_of(&home, &mut cache).rows.iter().map(|r| r.tokens.output).sum::<u64>(), 112);
+        assert_eq!(history_of(&home, &mut cache).rows.iter().map(|r| r.tokens.output).sum::<u64>(), 122);
         let _ = std::fs::remove_dir_all(&home);
     }
 
@@ -589,6 +643,46 @@ mod tests {
         assert_eq!(rest, ["gone", "sum"]);
         assert_eq!(got.iter().find(|c| c.id == "sum").unwrap().title, "A summary");
         assert_eq!(got[1].updated, iso_ms("2026-12-03T10:00:00.000Z").unwrap());
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn the_chat_list_is_the_agents_view() {
+        let home = tmp("jobs");
+        let jobs = home.join(".claude").join("jobs");
+        let write = |short: &str, text: &str| {
+            std::fs::create_dir_all(jobs.join(short)).unwrap();
+            std::fs::write(jobs.join(short).join("state.json"), text).unwrap();
+        };
+        let state = |n: &str, cwd: &str, at: u32| serde_json::json!({"sessionId": format!("{n}-1"), "name": n, "cwd": cwd, "state": "done", "updatedAt": format!("2026-12-0{at}T10:00:00.000Z")}).to_string();
+        write("a1", &state("plan", "d:/work/Shop/", 1));
+        write("b2", &state("build", r"D:\Work\shop", 2));
+        write("c3", &state("other", r"D:\Work\shop\.claude\worktrees\x", 3));
+        write("d4", "{ half");
+        std::fs::create_dir_all(jobs.join("spare").join("tmp")).unwrap();
+        let cx = home.join(".codex").join("sessions").join("2026").join("12").join("01");
+        std::fs::create_dir_all(&cx).unwrap();
+        std::fs::write(cx.join("rollout-1.jsonl"), format!("{}
+{}
+",
+            serde_json::json!({"type":"session_meta","payload":{"id":"cx-1","cwd":"D:/Work/shop"}}),
+            serde_json::json!({"type":"response_item","payload":{"role":"user","content":[{"type":"input_text","text":"codex one"}]}}))).unwrap();
+        // a transcript that is not a job is not a chat any more
+        let dir = home.join(".claude").join("projects").join(claude_slug(r"D:\Work\shop"));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("old-1.jsonl"), r#"{"type":"user","message":{"content":"hi"}}"#).unwrap();
+        let cwd = r"D:\Work\shop".to_string();
+        let list = || chats_for(&home, std::slice::from_ref(&cwd))[&cwd].iter().map(|c| (c.title.clone(), c.attach.clone().unwrap_or_default())).collect::<Vec<_>>();
+        let both = vec![("build".to_string(), "b2".to_string()), ("plan".to_string(), "a1".to_string())];
+        assert_eq!(list(), both);
+        write("a1", "{ caught while being written");
+        assert_eq!(list(), both, "keeps the last good reading");
+        std::fs::remove_dir_all(jobs.join("a1")).unwrap(); // removed in Claude
+        assert_eq!(list(), both[..1]);
+        std::fs::remove_dir_all(&jobs).unwrap();
+        let mut older = list();
+        older.sort();
+        assert_eq!(older, vec![("codex one".to_string(), String::new()), ("hi".to_string(), String::new())], "no agents view: session history");
         let _ = std::fs::remove_dir_all(&home);
     }
 

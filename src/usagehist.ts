@@ -2,8 +2,8 @@
 // DOM, no Tauri): src/usagehist.test.ts.
 import { priceFor, total, type Price, type Tokens } from "./usage.ts";
 
-export type Row = Tokens & { t: number; kind: "claude" | "codex"; model: string; cwd: string; chat: string; title: string; msgs: number };
-export type History = { rows: Row[]; codexLimits: unknown; codexLimitsAt: number; files: number; skipped: number; ms: number };
+export type Row = Tokens & { once?: Tokens; older?: Tokens; t: number; kind: "claude" | "codex"; model: string; cwd: string; chat: string; title: string; msgs: number };
+export type History = { rows: Row[]; codexLimits: unknown; codexLimitsAt: number; files: number; skipped: number; ms: number; stats?: unknown };
 export type Sum = Tokens & { tokens: number; cost: number; msgs: number; unpriced: string[] };
 export type Group = Sum & { key: string; label: string };
 
@@ -72,6 +72,72 @@ export function buckets(rows: Row[], from: number, now: number, prices: Record<s
     if (b) add(b.sum, r, prices);
   }
   return { unit, list };
+}
+
+type Counts = { inputTokens: number; outputTokens: number; cacheReadInputTokens: number; cacheCreationInputTokens: number };
+export type StatsCache = { lastComputedDate: string; dailyModelTokens: { date: string; tokensByModel: Record<string, number> }[]; modelUsage: Record<string, Counts> };
+
+export function statsCache(raw: unknown): StatsCache | null {
+  const s = raw as StatsCache | null | undefined;
+  return s && typeof s.lastComputedDate === "string" && Array.isArray(s.dailyModelTokens) && s.modelUsage && typeof s.modelUsage === "object" ? s : null;
+}
+
+export type ModelUse = { model: string; tokens: number; cost: number };
+export type ClaudeUse = {
+  total: number;
+  split: Tokens;
+  models: ModelUse[];
+  days: Map<string, number>;
+  first: string; // oldest day with usage ("" = none)
+  cost: number;
+  unpriced: string[];
+  cut: number; // tokens in this period that /stats' range views don't read (very large chat files)
+};
+
+const num = (v: unknown) => (typeof v === "number" && v > 0 ? v : 0);
+
+/** Claude's figures as its /stats screen works them out. All time (`from` = ""): its stats cache up to
+ *  `lastComputedDate`, the chat files for later days. A range from day `from`: /stats re-reads the chat files and
+ *  takes only the end of a very large one (`older` is what that leaves out); its cache isn't used. */
+export function claudeUse(stats: StatsCache, rows: Row[], from: string, prices: Record<string, Price>): ClaudeUse {
+  const last = stats.lastComputedDate;
+  const zero = (): Tokens => ({ input: 0, output: 0, cacheWrite: 0, cacheWrite1h: 0, cacheRead: 0 });
+  const plus = (a: Tokens, b: Tokens, sign = 1) => { a.input += sign * b.input; a.output += sign * b.output; a.cacheWrite += sign * b.cacheWrite; a.cacheWrite1h += sign * b.cacheWrite1h; a.cacheRead += sign * b.cacheRead; };
+  const claude = rows.filter((r) => r.kind === "claude");
+  const kinds = new Map<string, Tokens>();
+  const kind = (m: string) => kinds.get(m) ?? kinds.set(m, zero()).get(m)!;
+  const days = new Map<string, number>();
+  const count = (day: string, n: number) => { if (n) days.set(day, (days.get(day) ?? 0) + n); };
+  let cut = 0;
+  if (from) {
+    for (const r of claude) {
+      const day = dayKey(r.t);
+      if (day < from) continue;
+      const k = kind(r.model);
+      plus(k, r);
+      if (r.older) { plus(k, r.older, -1); cut += total(r.older); }
+      count(day, total(r) - (r.older ? total(r.older) : 0));
+    }
+  } else {
+    for (const [m, c] of Object.entries(stats.modelUsage)) {
+      // the cache doesn't say how long cache writes live; take the share seen in the chat files
+      const seen = claude.filter((r) => r.model === m).reduce((a, r) => [a[0] + r.cacheWrite1h, a[1] + r.cacheWrite + r.cacheWrite1h], [0, 0]);
+      const write = num(c.cacheCreationInputTokens), long = seen[1] ? Math.round((write * seen[0]) / seen[1]) : 0;
+      plus(kind(m), { input: num(c.inputTokens), output: num(c.outputTokens), cacheRead: num(c.cacheReadInputTokens), cacheWrite: write - long, cacheWrite1h: long });
+    }
+    for (const d of stats.dailyModelTokens) if (d.date <= last) for (const n of Object.values(d.tokensByModel ?? {})) count(d.date, num(n));
+    for (const r of claude) if (dayKey(r.t) > last) { plus(kind(r.model), r); count(dayKey(r.t), total(r)); }
+  }
+  const unpriced: string[] = [];
+  const split = zero();
+  const models = [...kinds].map(([model, k]): ModelUse => {
+    plus(split, k);
+    const p = priceFor(model, prices);
+    if (!p) unpriced.push(model);
+    const cost = p ? (k.input * p.input + k.output * p.output + k.cacheWrite * p.cacheWrite + k.cacheWrite1h * p.cacheWrite1h + k.cacheRead * p.cacheRead) / 1e6 : 0;
+    return { model, tokens: total(k), cost };
+  }).filter((m) => m.tokens).sort((a, b) => b.tokens - a.tokens);
+  return { total: total(split), split, models, days, first: [...days.keys()].sort()[0] ?? "", cost: models.reduce((n, m) => n + m.cost, 0), unpriced, cut };
 }
 
 /** Local midnight of the oldest row (today when there are none): where "All time" starts. */
