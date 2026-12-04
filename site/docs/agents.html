@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Agents · Muxbird</title>
+  <meta name="description" content="What Muxbird detects and does for each coding agent.">
+  <meta name="theme-color" content="#0b0b0c">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Muxbird">
+  <meta property="og:title" content="Agents · Muxbird">
+  <meta property="og:description" content="What Muxbird detects and does for each coding agent.">
+  <meta property="og:url" content="https://Chanakya47.github.io/muxbird/docs/agents.html">
+  <meta property="og:image" content="https://Chanakya47.github.io/muxbird/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Muxbird: every agent in one window">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../logo-mark.svg" type="image/svg+xml">
+  <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="../index.html#top"><img src="../logo-mark.svg" alt="" width="32" height="32"><span>Muxbird</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav id="nav" class="main" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../index.html#agents">Agents</a>
+      <span class="has-sub"><a href="../docs/index.html">Docs</a><span class="sub"><a href="../docs/guides.html">Guides</a><a href="../docs/free-agents.html">Free ways to run agents</a></span></span>
+      <a href="../index.html#compare">Compare</a>
+      <a href="../index.html#install">Install</a>
+      <a href="../index.html#faq">FAQ</a>
+      <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+      <a class="btn primary small" href="https://github.com/Chanakya47/muxbird/releases/latest/download/Muxbird-setup.exe">Download</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap docs-wrap">
+    <nav class="docs-nav" aria-label="Documentation"><h2>Docs</h2><a href="../docs/getting-started.html">Getting started</a><a href="../docs/guides.html">Guides</a><a href="../docs/free-agents.html">Free ways to run agents</a><a href="../docs/shortcuts.html">Keyboard shortcuts</a><a href="../docs/cli.html">CLI reference</a><a href="../docs/agents.html" aria-current="page">Agents</a><a href="../docs/configuration.html">Configuration</a><a href="../docs/browser.html">Browser automation</a><a href="../docs/phone-alerts.html">Phone alerts</a><a href="../docs/troubleshooting.html">Troubleshooting</a><a href="../docs/privacy.html">Privacy</a><a href="../changelog.html">Changelog</a></nav>
+    <article class="prose">
+<h1>Agents</h1>
+<p class="lede">What Muxbird knows about each coding agent. This page is generated from the code, so a new agent shows up here when it is added to the app.</p>
+<h2 id="states">States and where they come from</h2>
+<p>Every agent in a pane has a state: <strong>working</strong>, <strong>waiting for you</strong>, <strong>done</strong> or <strong>idle</strong>. Muxbird takes it from the most trustworthy source available, in this order:</p>
+<ol>
+<li><strong>The agent's hook:</strong> the agent runs <code>mb agent-hook</code> on events such as &ldquo;needs permission&rdquo; and &ldquo;finished&rdquo;. Most precise; set up with <code>mb install-hooks</code> after you allow it.</li>
+<li><strong>A terminal notification:</strong> OSC 9, 99 or 777 sequences (or <code>mb notify</code>).</li>
+<li><strong>The terminal title:</strong> spinner characters and titles that agents set.</li>
+<li><strong>Output activity:</strong> whether the pane is printing.</li>
+<li><strong>The process itself:</strong> the agent is running, state unknown (shown as idle).</li>
+</ol>
+<h2 id="table">Per agent</h2>
+<div class="tw"><table><thead><tr><th>Agent</th><th>Detected from process</th><th>Hook (changes this file, after you allow it)</th><th>Resume command typed after a restart</th><th><code>mb spawn</code></th></tr></thead><tbody><tr><th scope="row">Claude Code</th><td><code>claude</code> (also when node or bun runs its package)</td><td>Yes: <code>~/.claude/settings.json</code></td><td><code>claude --resume &lt;session id&gt;  (or  claude --continue  without an id)</code></td><td>Yes</td></tr><tr><th scope="row">Codex</th><td><code>codex</code> (also when node or bun runs its package)</td><td>Yes: <code>~/.codex/config.toml (or $CODEX_HOME/config.toml)</code></td><td><code>codex resume --last</code></td><td>Yes</td></tr><tr><th scope="row">Gemini CLI</th><td><code>gemini</code> (also when node or bun runs its package)</td><td>Yes: <code>~/.gemini/settings.json</code></td><td><code>gemini --resume latest</code></td><td>Yes</td></tr><tr><th scope="row">Aider</th><td><code>aider</code> (also when python runs it)</td><td>Yes: <code>~/.aider.conf.yml</code></td><td><code>aider --restore-chat-history</code></td><td>No</td></tr><tr><th scope="row">Qwen Code</th><td><code>qwen</code> (also when node or bun runs its package)</td><td>No (process detection only)</td><td><code>qwen --continue</code></td><td>Yes</td></tr><tr><th scope="row">Copilot CLI</th><td><code>copilot</code> (also when node or bun runs its package)</td><td>No (process detection only)</td><td><code>copilot --continue</code></td><td>No</td></tr><tr><th scope="row">Cursor CLI</th><td><code>cursor-agent</code> (also when node or bun runs its package)</td><td>No (process detection only)</td><td><code>cursor-agent --continue</code></td><td>No</td></tr><tr><th scope="row">OpenCode</th><td><code>opencode</code> (also when node or bun runs its package)</td><td>No (process detection only)</td><td>None</td><td>No</td></tr><tr><th scope="row">Amp</th><td><code>amp</code> (also when node or bun runs its package)</td><td>No (process detection only)</td><td>None</td><td>No</td></tr><tr><th scope="row">Goose</th><td><code>goose</code></td><td>No (process detection only)</td><td><code>goose session -r</code></td><td>No</td></tr><tr><th scope="row">Antigravity CLI</th><td><code>agy</code></td><td>Yes: <code>~/.gemini/config/hooks.json</code></td><td><code>agy --conversation &lt;session id&gt;  (or  agy --continue  without an id)</code></td><td>No</td></tr><tr><th scope="row">Hermes Agent</th><td><code>hermes</code> (also when python runs it)</td><td>Yes: <code>%LOCALAPPDATA%/hermes/config.yaml (or $HERMES_HOME/config.yaml)</code></td><td><code>hermes --resume &lt;session id&gt;  (or  hermes --continue  without an id)</code></td><td>No</td></tr></tbody></table></div>
+<p>&ldquo;Resume command&rdquo; is what Muxbird types into the pane after a restart if that agent was running. It is typed for you to see and confirm; Muxbird never answers an agent's own prompts. <code>mb spawn</code> gives each agent its own git worktree and a first prompt; it needs an agent that takes a prompt on its command line.</p>
+<h2 id="hooks">Installing and removing hooks</h2>
+<pre><code>mb install-hooks claude|gemini|codex|aider|agy|hermes|--all
+mb uninstall-hooks AGENT|--all
+mb hooks-status [--json]</code></pre>
+<p>Both commands make a backup of the agent's file first and change only the entries Muxbird added. Antigravity CLI has no documented &ldquo;waiting for approval&rdquo; event, so its hooks report working and finished only. Hermes asks you once to approve each hook, and if your <code>config.yaml</code> already has a <code>hooks:</code> section Muxbird leaves it alone. The Antigravity and Hermes hooks follow their documentation but have not yet been tried with a signed-in agent. The <code>mb.exe</code> path is stored in the hook, so if you move Muxbird a notice offers to point the hooks at the new location (it edits the file only when you click).</p>
+<h2 id="usage">Usage and cost</h2>
+<p>For Claude Code and Codex, Muxbird reads the session files those programs already keep (read only) to add up tokens, and multiplies by an editable price table in <code>muxbird.json</code> (<code>usage.prices</code>) for an <em>estimate</em>. Other agents show no numbers. See <code>mb usage</code>.</p>
+    </article>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <p class="short">A one-person hobby project, free and open source. Fixes may take a little time. Sorry, and thank you for understanding. &middot; <a href="https://github.com/Chanakya47/muxbird/issues/new/choose">Report a problem</a></p>
+    <div class="foot-row">
+      <span>Muxbird &middot; MIT &middot; &copy; 2026 The Muxbird Authors &middot; no cookies, no trackers</span>
+      <span class="links">
+        <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+        <a href="../docs/index.html">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../docs/privacy.html">Privacy</a>
+        <a href="https://github.com/Chanakya47/muxbird/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/sponsors/Chanakya47">Donate</a>
+      </span>
+    </div>
+    <p class="small">Inspired by <a href="https://github.com/manaflow-ai/cmux">cmux</a>, a macOS app; Muxbird brings its layout and workflow to Windows. Not affiliated with cmux or wmux. The code is original. Product names belong to their owners.</p>
+  </div>
+</footer>
+</body>
+</html>

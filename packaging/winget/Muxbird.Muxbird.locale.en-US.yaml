@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: Muxbird.Muxbird
+PackageVersion: "{{VERSION}}"
+PackageLocale: en-US
+Publisher: The Muxbird Authors
+PublisherUrl: https://github.com/{{OWNER}}/muxbird
+PublisherSupportUrl: https://github.com/{{OWNER}}/muxbird/issues
+PackageName: Muxbird
+PackageUrl: https://github.com/{{OWNER}}/muxbird
+License: MIT
+LicenseUrl: https://github.com/{{OWNER}}/muxbird/blob/main/LICENSE
+Copyright: Copyright (c) 2026 The Muxbird Authors
+ShortDescription: A Windows terminal for running many AI coding agents side by side, and knowing which one needs you.
+Description: |-
+  Muxbird is a Windows terminal for running many AI coding agents (Claude Code, Codex, Gemini CLI and more) side by
+  side: a workspace sidebar, split panes and tabs, agent states and notifications, a built-in browser, parallel
+  agents on git worktrees, and a command-line tool (mb). A download under 5 MB, native WebView2, no Electron.
+  A hobby project: free and open source. Not affiliated with cmux or wmux.
+Moniker: muxbird
+Tags:
+- ai
+- claude-code
+- codex
+- terminal
+- agents
+- developer-tools
+ReleaseNotesUrl: https://github.com/{{OWNER}}/muxbird/releases/tag/v{{VERSION}}
+PrivacyUrl: https://github.com/{{OWNER}}/muxbird/blob/main/PRIVACY.md
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

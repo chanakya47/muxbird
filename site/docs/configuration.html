@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Configuration · Muxbird</title>
+  <meta name="description" content="Every muxbird.json setting and its default.">
+  <meta name="theme-color" content="#0b0b0c">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Muxbird">
+  <meta property="og:title" content="Configuration · Muxbird">
+  <meta property="og:description" content="Every muxbird.json setting and its default.">
+  <meta property="og:url" content="https://Chanakya47.github.io/muxbird/docs/configuration.html">
+  <meta property="og:image" content="https://Chanakya47.github.io/muxbird/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Muxbird: every agent in one window">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../logo-mark.svg" type="image/svg+xml">
+  <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="../index.html#top"><img src="../logo-mark.svg" alt="" width="32" height="32"><span>Muxbird</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav id="nav" class="main" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../index.html#agents">Agents</a>
+      <span class="has-sub"><a href="../docs/index.html">Docs</a><span class="sub"><a href="../docs/guides.html">Guides</a><a href="../docs/free-agents.html">Free ways to run agents</a></span></span>
+      <a href="../index.html#compare">Compare</a>
+      <a href="../index.html#install">Install</a>
+      <a href="../index.html#faq">FAQ</a>
+      <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+      <a class="btn primary small" href="https://github.com/Chanakya47/muxbird/releases/latest/download/Muxbird-setup.exe">Download</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap docs-wrap">
+    <nav class="docs-nav" aria-label="Documentation"><h2>Docs</h2><a href="../docs/getting-started.html">Getting started</a><a href="../docs/guides.html">Guides</a><a href="../docs/free-agents.html">Free ways to run agents</a><a href="../docs/shortcuts.html">Keyboard shortcuts</a><a href="../docs/cli.html">CLI reference</a><a href="../docs/agents.html">Agents</a><a href="../docs/configuration.html" aria-current="page">Configuration</a><a href="../docs/browser.html">Browser automation</a><a href="../docs/phone-alerts.html">Phone alerts</a><a href="../docs/troubleshooting.html">Troubleshooting</a><a href="../docs/privacy.html">Privacy</a><a href="../changelog.html">Changelog</a></nav>
+    <article class="prose">
+<h1>Configuration</h1>
+<p class="lede">Settings live in <code>muxbird.json</code>: JSON with <code>//</code> comments and trailing commas allowed. <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>,</kbd> opens the settings screen; <code>mb config-path</code> prints where the file is.</p>
+<p>Saved changes apply within about two seconds (<code>mb reload-config</code> reloads now). A mistake shows a red banner and the previous settings stay active. Delete the file to get a fresh copy with every default.</p>
+<h2 id="keys">All keys and their defaults</h2>
+<p>Generated from the settings model in the app.</p>
+<input class="filter" type="search" placeholder="Filter settings (for example: font, phone, browser)" aria-label="Filter settings" data-filter="#cfgtable">
+<div class="tw"><table id="cfgtable"><thead><tr><th>Key</th><th>Default</th></tr></thead><tbody><tr><td><code>terminal.fontFamily</code></td><td><code>&quot;Cascadia Mono, Consolas, Segoe UI Symbol, monospace&quot;</code></td></tr><tr><td><code>terminal.fontSize</code></td><td><code>14</code></td></tr><tr><td><code>terminal.lineHeight</code></td><td><code>1.2</code></td></tr><tr><td><code>terminal.scrollback</code></td><td><code>10000</code></td></tr><tr><td><code>terminal.cursorBlink</code></td><td><code>true</code></td></tr><tr><td><code>terminal.cursorStyle</code></td><td><code>&quot;block&quot;</code></td></tr><tr><td><code>terminal.copyOnSelect</code></td><td><code>false</code></td></tr><tr><td><code>terminal.theme</code></td><td><code>null</code></td></tr><tr><td><code>terminal.shell</code></td><td><code>null</code></td></tr><tr><td><code>terminal.shellArgs</code></td><td><code>[]</code></td></tr><tr><td><code>terminal.colors.background</code></td><td><code>&quot;#1e1e1e&quot;</code></td></tr><tr><td><code>terminal.colors.foreground</code></td><td><code>&quot;#e5e5e5&quot;</code></td></tr><tr><td><code>terminal.colors.cursor</code></td><td><code>&quot;#e5e5e5&quot;</code></td></tr><tr><td><code>terminal.colors.selection</code></td><td><code>&quot;#3a4a6a&quot;</code></td></tr><tr><td><code>terminal.colors.ansi</code></td><td><code>[&quot;#000000&quot;,&quot;#cd3131&quot;,&quot;#0dbc79&quot;,&quot;#e5e510&quot;,&quot;#2472c8&quot;,&quot;#bc3fbc&quot;,&quot;#11a8cd&quot;,&quot;#e5e5e5&quot;,&quot;#666666&quot;,&quot;#f14c4c&quot;,&quot;#23d18b&quot;,&quot;#f5f5…</code></td></tr><tr><td><code>sidebar.width</code></td><td><code>240</code></td></tr><tr><td><code>sidebar.visible</code></td><td><code>true</code></td></tr><tr><td><code>sidebar.showBranch</code></td><td><code>true</code></td></tr><tr><td><code>sidebar.showPorts</code></td><td><code>true</code></td></tr><tr><td><code>sidebar.showStatus</code></td><td><code>true</code></td></tr><tr><td><code>sidebar.showProgress</code></td><td><code>true</code></td></tr><tr><td><code>sidebar.showLog</code></td><td><code>true</code></td></tr><tr><td><code>sidebar.showNotificationMessage</code></td><td><code>true</code></td></tr><tr><td><code>sidebar.showChatName</code></td><td><code>true</code></td></tr><tr><td><code>sidebar.showUsage</code></td><td><code>false</code></td></tr><tr><td><code>sidebar.chatTree</code></td><td><code>&quot;expanded&quot;</code></td></tr><tr><td><code>notifications.toast</code></td><td><code>true</code></td></tr><tr><td><code>notifications.suppressWhenAppFocused</code></td><td><code>false</code></td></tr><tr><td><code>notifications.reorderOnNotification</code></td><td><code>false</code></td></tr><tr><td><code>notifications.taskbarBadge</code></td><td><code>true</code></td></tr><tr><td><code>notifications.trayBadge</code></td><td><code>true</code></td></tr><tr><td><code>notifications.sound</code></td><td><code>&quot;off&quot;</code></td></tr><tr><td><code>notifications.phone.enabled</code></td><td><code>false</code></td></tr><tr><td><code>notifications.phone.server</code></td><td><code>&quot;https://ntfy.sh&quot;</code></td></tr><tr><td><code>notifications.phone.topic</code></td><td><code>null</code></td></tr><tr><td><code>notifications.phone.awaySeconds</code></td><td><code>60</code></td></tr><tr><td><code>notifications.phone.includeMessage</code></td><td><code>false</code></td></tr><tr><td><code>browser.searchUrl</code></td><td><code>&quot;https://www.google.com/search?q={query}&quot;</code></td></tr><tr><td><code>browser.openLocalLinksInApp</code></td><td><code>true</code></td></tr><tr><td><code>browser.hostsToOpenInApp</code></td><td><code>[&quot;localhost&quot;,&quot;127.0.0.1&quot;,&quot;0.0.0.0&quot;,&quot;[::1]&quot;]</code></td></tr><tr><td><code>app.newWorkspacePlacement</code></td><td><code>&quot;end&quot;</code></td></tr><tr><td><code>app.autoResumeAgents</code></td><td><code>true</code></td></tr><tr><td><code>app.confirmQuitWithRunning</code></td><td><code>true</code></td></tr><tr><td><code>app.checkForUpdates</code></td><td><code>false</code></td></tr><tr><td><code>app.closeToTray</code></td><td><code>null</code></td></tr><tr><td><code>app.startMinimized</code></td><td><code>false</code></td></tr><tr><td><code>app.globalHotkey</code></td><td><code>&quot;ctrl+alt+shift+.&quot;</code></td></tr><tr><td><code>app.defaultWorkspacePath</code></td><td><code>null</code></td></tr><tr><td><code>agents.resume.claude</code></td><td><code>true</code></td></tr><tr><td><code>agents.resume.codex</code></td><td><code>true</code></td></tr><tr><td><code>agents.resume.gemini</code></td><td><code>true</code></td></tr><tr><td><code>agents.resume.qwen</code></td><td><code>true</code></td></tr><tr><td><code>agents.resume.aider</code></td><td><code>true</code></td></tr><tr><td><code>agents.resume.copilot</code></td><td><code>true</code></td></tr><tr><td><code>agents.resume.cursor</code></td><td><code>true</code></td></tr><tr><td><code>agents.resume.goose</code></td><td><code>true</code></td></tr><tr><td><code>agents.resume.opencode</code></td><td><code>true</code></td></tr><tr><td><code>agents.resume.amp</code></td><td><code>true</code></td></tr><tr><td><code>agents.resume.agy</code></td><td><code>true</code></td></tr><tr><td><code>agents.resume.hermes</code></td><td><code>true</code></td></tr><tr><td><code>usage.prices</code></td><td><code>(table of per-model prices)</code></td></tr><tr><td><code>templates</code></td><td><code>[]</code></td></tr><tr><td><code>snippets</code></td><td><code>[]</code></td></tr></tbody></table></div>
+<h2 id="file">The settings file Muxbird writes on first start</h2>
+<p>Every setting at its default, with the comments that explain it, and every shortcut listed:</p>
+<pre><code>// Muxbird settings. JSON with // comments and trailing commas allowed.
+// Saved changes apply within ~2 s (Ctrl+Alt+Shift+, reloads now). A mistake shows a red banner and the
+// previous settings stay active. Delete this file to get a fresh copy with every default.
+{
+  &quot;terminal&quot;: {
+    &quot;fontFamily&quot;: &quot;Cascadia Mono, Consolas, Segoe UI Symbol, monospace&quot;,
+    &quot;fontSize&quot;: 14,          // 6–72
+    &quot;lineHeight&quot;: 1.2,
+    &quot;scrollback&quot;: 10000,       // lines kept per terminal
+    &quot;cursorBlink&quot;: true,
+    &quot;cursorStyle&quot;: &quot;block&quot;,   // &quot;block&quot; | &quot;bar&quot; | &quot;underline&quot;
+    &quot;copyOnSelect&quot;: false,
+    &quot;theme&quot;: null,             // null = built-in | &quot;ghostty&quot; (your Ghostty config) | &quot;windows-terminal:&lt;scheme name&gt;&quot;; mb list-themes shows them
+    &quot;shell&quot;: null,             // null = pwsh.exe if installed, else powershell.exe; or &quot;powershell&quot; | &quot;pwsh&quot; | &quot;cmd&quot; | &quot;gitbash&quot; | &quot;wsl:&lt;distro&gt;&quot;, or a path to an exe
+    &quot;shellArgs&quot;: [],           // extra arguments for the shell (new terminals only)
+    &quot;colors&quot;: {
+      &quot;background&quot;: &quot;#1e1e1e&quot;,
+      &quot;foreground&quot;: &quot;#e5e5e5&quot;,
+      &quot;cursor&quot;: &quot;#e5e5e5&quot;,
+      &quot;selection&quot;: &quot;#3a4a6a&quot;,
+      &quot;ansi&quot;: [
+        &quot;#000000&quot;, // black
+        &quot;#cd3131&quot;, // red
+        &quot;#0dbc79&quot;, // green
+        &quot;#e5e510&quot;, // yellow
+        &quot;#2472c8&quot;, // blue
+        &quot;#bc3fbc&quot;, // magenta
+        &quot;#11a8cd&quot;, // cyan
+        &quot;#e5e5e5&quot;, // white
+        &quot;#666666&quot;, // brightBlack
+        &quot;#f14c4c&quot;, // brightRed
+        &quot;#23d18b&quot;, // brightGreen
+        &quot;#f5f543&quot;, // brightYellow
+        &quot;#3b8eea&quot;, // brightBlue
+        &quot;#d670d6&quot;, // brightMagenta
+        &quot;#29b8db&quot;, // brightCyan
+        &quot;#e5e5e5&quot;, // brightWhite
+      ],
+    },
+  },
+  &quot;sidebar&quot;: {
+    &quot;width&quot;: 240,              // px
+    &quot;visible&quot;: true,           // Ctrl+Shift+B toggles it
+    &quot;showBranch&quot;: true,
+    &quot;showPorts&quot;: true,
+    &quot;showStatus&quot;: true,          // mb set-status pills
+    &quot;showProgress&quot;: true,        // mb set-progress bar
+    &quot;showLog&quot;: true,             // mb log line
+    &quot;showNotificationMessage&quot;: true,
+    &quot;showChatName&quot;: true,        // the Claude chat name under the workspace name (▸ name +N)
+    &quot;showUsage&quot;: false,          // a line &quot;⟡ 182k tok · ~$1.40&quot; per workspace (tokens of its agents; $ = estimate)
+    &quot;chatTree&quot;: &quot;expanded&quot;           // chats under each workspace: &quot;expanded&quot;, &quot;collapsed&quot; or &quot;off&quot;
+  },
+  &quot;notifications&quot;: {
+    &quot;toast&quot;: true,               // Windows toasts
+    &quot;suppressWhenAppFocused&quot;: false, // no toast while Muxbird is the active window
+    &quot;reorderOnNotification&quot;: false,  // true = a workspace with a new notification moves to the top
+    &quot;taskbarBadge&quot;: true,        // unread count on the taskbar button
+    &quot;trayBadge&quot;: true,           // tray icon with a dot while there is unread
+    &quot;sound&quot;: &quot;off&quot;,              // a short sound when an agent starts waiting: &quot;off&quot;, &quot;soft&quot; or &quot;chime&quot;
+    // Phone alerts (ntfy, free app, no account): &quot;&lt;agent&gt; needs you — &lt;workspace&gt;&quot; when an agent waits while you're
+    // away from Muxbird. Off by default; Settings → Notifications sets it up (topic + QR code).
+    &quot;phone&quot;: {
+      &quot;enabled&quot;: false,
+      &quot;server&quot;: &quot;https://ntfy.sh&quot;,  // or your own ntfy server
+      &quot;topic&quot;: null,                // your private topic; anyone who knows it can read your alerts
+      &quot;awaySeconds&quot;: 60,            // only after Muxbird has been in the background this long
+      &quot;includeMessage&quot;: false,      // true = also send the agent's message text (privacy: off)
+    },
+  },
+  &quot;browser&quot;: {
+    &quot;searchUrl&quot;: &quot;https://www.google.com/search?q={query}&quot;,
+    &quot;openLocalLinksInApp&quot;: true, // terminal links to these hosts open in the built-in browser
+    &quot;hostsToOpenInApp&quot;: [&quot;localhost&quot;,&quot;127.0.0.1&quot;,&quot;0.0.0.0&quot;,&quot;[::1]&quot;],
+  },
+  &quot;app&quot;: {
+    &quot;newWorkspacePlacement&quot;: &quot;end&quot;, // &quot;end&quot; | &quot;afterCurrent&quot;
+    &quot;autoResumeAgents&quot;: true,       // resume the coding agents that were running (claude --resume, codex resume --last, …)
+    &quot;confirmQuitWithRunning&quot;: true,  // ask before quitting while an agent works or a command runs
+    &quot;checkForUpdates&quot;: false,       // at startup, ask GitHub whether a newer version exists (off: only &quot;Check for updates&quot; does)
+    &quot;closeToTray&quot;: null,            // the × button: true = hide to tray, false = quit, null = ask once
+    &quot;startMinimized&quot;: false,
+    &quot;defaultWorkspacePath&quot;: null,   // where new workspaces start, e.g. &quot;D:\\Projects&quot;; null = your user folder
+    &quot;globalHotkey&quot;: &quot;ctrl+alt+shift+.&quot;, // show/hide Muxbird from any app; null = off
+  },
+  &quot;agents&quot;: {
+    // resume after a restart, per agent (false = don't). OpenCode and Amp have no documented resume.
+    &quot;resume&quot;: { &quot;claude&quot;: true, &quot;codex&quot;: true, &quot;gemini&quot;: true, &quot;qwen&quot;: true, &quot;aider&quot;: true, &quot;copilot&quot;: true, &quot;cursor&quot;: true, &quot;goose&quot;: true, &quot;opencode&quot;: true, &quot;amp&quot;: true, &quot;agy&quot;: true, &quot;hermes&quot;: true },
+  },
+  &quot;usage&quot;: {
+    // $ per million tokens for the cost ESTIMATE (sidebar, Ctrl+Shift+A, mb usage). Matched by model id: exact, else
+    // the longest id it starts with. Edit freely; a model missing here shows tokens without $.
+    // Anthropic: list prices as of 2026-11-03 (cache writes 1.25× / 2× input for 5 min / 1 h).
+    // OpenAI: gpt-5.3-codex from the OpenAI pricing page, gpt-5-codex as commonly listed, both as of 2026-12-01.
+    // A subscription (Claude Pro/Max, ChatGPT) is billed differently: this is what the same tokens cost via the API.
+    &quot;prices&quot;: {
+      &quot;claude-fable-5-2&quot;: { &quot;input&quot;: 8, &quot;output&quot;: 40, &quot;cacheWrite&quot;: 10, &quot;cacheWrite1h&quot;: 16, &quot;cacheRead&quot;: 0.2 },
+      &quot;claude-fable-5-1&quot;: { &quot;input&quot;: 10, &quot;output&quot;: 50, &quot;cacheWrite&quot;: 12.5, &quot;cacheWrite1h&quot;: 20, &quot;cacheRead&quot;: 1 },
+      &quot;claude-fable-5&quot;: { &quot;input&quot;: 10, &quot;output&quot;: 50, &quot;cacheWrite&quot;: 12.5, &quot;cacheWrite1h&quot;: 20, &quot;cacheRead&quot;: 1 },
+      &quot;claude-opus-5-5&quot;: { &quot;input&quot;: 4, &quot;output&quot;: 20, &quot;cacheWrite&quot;: 5, &quot;cacheWrite1h&quot;: 8, &quot;cacheRead&quot;: 0.2 },
+      &quot;claude-opus-5&quot;: { &quot;input&quot;: 5, &quot;output&quot;: 25, &quot;cacheWrite&quot;: 6.25, &quot;cacheWrite1h&quot;: 10, &quot;cacheRead&quot;: 0.5 },
+      &quot;claude-opus-4-8&quot;: { &quot;input&quot;: 5, &quot;output&quot;: 25, &quot;cacheWrite&quot;: 6.25, &quot;cacheWrite1h&quot;: 10, &quot;cacheRead&quot;: 0.5 },
+      &quot;claude-opus-4-7&quot;: { &quot;input&quot;: 5, &quot;output&quot;: 25, &quot;cacheWrite&quot;: 6.25, &quot;cacheWrite1h&quot;: 10, &quot;cacheRead&quot;: 0.5 },
+      &quot;claude-opus-4-6&quot;: { &quot;input&quot;: 5, &quot;output&quot;: 25, &quot;cacheWrite&quot;: 6.25, &quot;cacheWrite1h&quot;: 10, &quot;cacheRead&quot;: 0.5 },
+      &quot;claude-sonnet-5-5&quot;: { &quot;input&quot;: 2, &quot;output&quot;: 10, &quot;cacheWrite&quot;: 2.5, &quot;cacheWrite1h&quot;: 4, &quot;cacheRead&quot;: 0.1 },
+      &quot;claude-sonnet-5&quot;: { &quot;input&quot;: 2, &quot;output&quot;: 10, &quot;cacheWrite&quot;: 2.5, &quot;cacheWrite1h&quot;: 4, &quot;cacheRead&quot;: 0.2 },
+      &quot;claude-sonnet-4-6&quot;: { &quot;input&quot;: 3, &quot;output&quot;: 15, &quot;cacheWrite&quot;: 3.75, &quot;cacheWrite1h&quot;: 6, &quot;cacheRead&quot;: 0.3 },
+      &quot;claude-haiku-5-5&quot;: { &quot;input&quot;: 0.1, &quot;output&quot;: 0.5, &quot;cacheWrite&quot;: 0.125, &quot;cacheWrite1h&quot;: 0.2, &quot;cacheRead&quot;: 0.01 },
+      &quot;claude-haiku-4-5&quot;: { &quot;input&quot;: 1, &quot;output&quot;: 5, &quot;cacheWrite&quot;: 1.25, &quot;cacheWrite1h&quot;: 2, &quot;cacheRead&quot;: 0.1 },
+      &quot;gpt-5.3-codex&quot;: { &quot;input&quot;: 1.75, &quot;output&quot;: 14, &quot;cacheWrite&quot;: 0, &quot;cacheWrite1h&quot;: 0, &quot;cacheRead&quot;: 0.175 },
+      &quot;gpt-5-codex&quot;: { &quot;input&quot;: 1.25, &quot;output&quot;: 10, &quot;cacheWrite&quot;: 0, &quot;cacheWrite1h&quot;: 0, &quot;cacheRead&quot;: 0.125 },
+    },
+  },
+  // Saved workspaces (palette: &quot;Save workspace as template&quot;) and texts to paste (Ctrl+Alt+Shift+S)
+  &quot;templates&quot;: [],
+  &quot;snippets&quot;: [],
+  &quot;shortcuts&quot;: {
+    // Uncomment a line to change it. A key looks like &quot;ctrl+shift+t&quot;, &quot;ctrl+alt+shift+]&quot;, &quot;alt+1&quot;, &quot;f5&quot;.
+    // [&quot;ctrl+b&quot;, &quot;c&quot;] is a chord: press ctrl+b, then c. null unbinds. Shown below: the defaults.
+    &quot;bindings&quot;: {
+      // &quot;newWorkspace&quot;:           &quot;ctrl+shift+n&quot;, // New workspace
+      // &quot;openFolder&quot;:             &quot;ctrl+shift+o&quot;, // Open folder…
+      // &quot;quit&quot;:                   &quot;ctrl+alt+shift+q&quot;, // Quit Muxbird
+      // &quot;openLogFolder&quot;:          null, // Open log folder
+      // &quot;about&quot;:                  null, // About Muxbird
+      // &quot;showWelcome&quot;:            null, // Show welcome
+      // &quot;checkUpdates&quot;:           null, // Check for updates
+      // &quot;spawnAgents&quot;:            null, // Spawn agents on git worktrees…
+      // &quot;reviewSpawn&quot;:            null, // Review spawned work (diff + merge)
+      // &quot;closeWorkspace&quot;:         &quot;ctrl+alt+shift+w&quot;, // Close workspace
+      // &quot;renameWorkspace&quot;:        &quot;ctrl+alt+shift+r&quot;, // Rename workspace
+      // &quot;nextWorkspace&quot;:          &quot;ctrl+tab&quot;, // Next workspace
+      // &quot;previousWorkspace&quot;:      &quot;ctrl+shift+tab&quot;, // Previous workspace
+      // &quot;selectWorkspace1&quot;:       &quot;ctrl+1&quot;, // Go to workspace 1
+      // &quot;selectWorkspace2&quot;:       &quot;ctrl+2&quot;, // Go to workspace 2
+      // &quot;selectWorkspace3&quot;:       &quot;ctrl+3&quot;, // Go to workspace 3
+      // &quot;selectWorkspace4&quot;:       &quot;ctrl+4&quot;, // Go to workspace 4
+      // &quot;selectWorkspace5&quot;:       &quot;ctrl+5&quot;, // Go to workspace 5
+      // &quot;selectWorkspace6&quot;:       &quot;ctrl+6&quot;, // Go to workspace 6
+      // &quot;selectWorkspace7&quot;:       &quot;ctrl+7&quot;, // Go to workspace 7
+      // &quot;selectWorkspace8&quot;:       &quot;ctrl+8&quot;, // Go to workspace 8
+      // &quot;selectLastWorkspace&quot;:    &quot;ctrl+9&quot;, // Go to last workspace
+      // &quot;splitRight&quot;:             &quot;ctrl+shift+d&quot;, // Split right
+      // &quot;splitDown&quot;:              &quot;ctrl+shift+e&quot;, // Split down
+      // &quot;focusPaneLeft&quot;:          &quot;ctrl+alt+left&quot;, // Focus pane left
+      // &quot;focusPaneRight&quot;:         &quot;ctrl+alt+right&quot;, // Focus pane right
+      // &quot;focusPaneUp&quot;:            &quot;ctrl+alt+up&quot;, // Focus pane up
+      // &quot;focusPaneDown&quot;:          &quot;ctrl+alt+down&quot;, // Focus pane down
+      // &quot;newSurface&quot;:             &quot;ctrl+shift+t&quot;, // New tab
+      // &quot;closeSurface&quot;:           &quot;ctrl+shift+w&quot;, // Close tab
+      // &quot;reopenClosedTab&quot;:        &quot;ctrl+alt+shift+t&quot;, // Reopen closed tab
+      // &quot;nextTab&quot;:                &quot;ctrl+alt+shift+]&quot;, // Next tab
+      // &quot;previousTab&quot;:            &quot;ctrl+alt+shift+[&quot;, // Previous tab
+      // &quot;selectTab1&quot;:             &quot;alt+1&quot;, // Go to tab 1
+      // &quot;selectTab2&quot;:             &quot;alt+2&quot;, // Go to tab 2
+      // &quot;selectTab3&quot;:             &quot;alt+3&quot;, // Go to tab 3
+      // &quot;selectTab4&quot;:             &quot;alt+4&quot;, // Go to tab 4
+      // &quot;selectTab5&quot;:             &quot;alt+5&quot;, // Go to tab 5
+      // &quot;selectTab6&quot;:             &quot;alt+6&quot;, // Go to tab 6
+      // &quot;selectTab7&quot;:             &quot;alt+7&quot;, // Go to tab 7
+      // &quot;selectTab8&quot;:             &quot;alt+8&quot;, // Go to tab 8
+      // &quot;selectLastTab&quot;:          &quot;alt+9&quot;, // Go to last tab
+      // &quot;renameTab&quot;:              &quot;ctrl+shift+r&quot;, // Rename tab
+      // &quot;moveTabLeft&quot;:            &quot;ctrl+alt+shift+left&quot;, // Move tab to the pane left
+      // &quot;moveTabRight&quot;:           &quot;ctrl+alt+shift+right&quot;, // Move tab to the pane right
+      // &quot;moveTabUp&quot;:              &quot;ctrl+alt+shift+up&quot;, // Move tab to the pane up
+      // &quot;moveTabDown&quot;:            &quot;ctrl+alt+shift+down&quot;, // Move tab to the pane down
+      // &quot;nextChat&quot;:               &quot;alt+shift+down&quot;, // Next chat in this workspace
+      // &quot;previousChat&quot;:           &quot;alt+shift+up&quot;, // Previous chat in this workspace
+      // &quot;jumpToUnread&quot;:           &quot;ctrl+shift+u&quot;, // Jump to an agent that needs you / latest unread
+      // &quot;agentNavigator&quot;:         &quot;ctrl+shift+a&quot;, // Agents: who needs you
+      // &quot;toggleNotifications&quot;:    &quot;ctrl+shift+i&quot;, // Show notifications
+      // &quot;toggleUnread&quot;:           &quot;ctrl+alt+shift+u&quot;, // Toggle unread on this tab
+      // &quot;jumpToLastPrompted&quot;:     &quot;ctrl+alt+shift+b&quot;, // Jump to the last prompted tab
+      // &quot;chatQueue&quot;:              &quot;ctrl+alt+shift+j&quot;, // Queue for this chat
+      // &quot;insertSnippet&quot;:          &quot;ctrl+alt+shift+s&quot;, // Insert snippet…
+      // &quot;saveTemplate&quot;:           null, // Save workspace as template
+      // &quot;newFromTemplate&quot;:        null, // New workspace from template
+      // &quot;shortcutSheet&quot;:          &quot;ctrl+shift+/&quot;, // Keyboard shortcuts
+      // &quot;stopAllAgents&quot;:          null, // Stop all agents (Ctrl+C)
+      // &quot;usageDashboard&quot;:         &quot;ctrl+alt+shift+m&quot;, // Usage dashboard
+      // &quot;fontBigger&quot;:             &quot;ctrl+shift+=&quot;, // Bigger font (all terminals)
+      // &quot;fontSmaller&quot;:            &quot;ctrl+shift+-&quot;, // Smaller font (all terminals)
+      // &quot;fontReset&quot;:              &quot;ctrl+shift+0&quot;, // Reset font size
+      // &quot;clearScreen&quot;:            &quot;ctrl+shift+k&quot;, // Clear screen (keep scrollback)
+      // &quot;zoomPane&quot;:               &quot;ctrl+alt+shift+enter&quot;, // Zoom pane (toggle)
+      // &quot;equalizeSplits&quot;:         &quot;ctrl+alt+shift+=&quot;, // Equalize splits
+      // &quot;resizePaneLeft&quot;:         &quot;alt+shift+h&quot;, // Resize pane: divider left
+      // &quot;resizePaneRight&quot;:        &quot;alt+shift+l&quot;, // Resize pane: divider right
+      // &quot;resizePaneUp&quot;:           &quot;alt+shift+k&quot;, // Resize pane: divider up
+      // &quot;resizePaneDown&quot;:         &quot;alt+shift+j&quot;, // Resize pane: divider down
+      // &quot;focusPane1&quot;:             &quot;ctrl+alt+1&quot;, // Focus pane 1
+      // &quot;focusPane2&quot;:             &quot;ctrl+alt+2&quot;, // Focus pane 2
+      // &quot;focusPane3&quot;:             &quot;ctrl+alt+3&quot;, // Focus pane 3
+      // &quot;focusPane4&quot;:             &quot;ctrl+alt+4&quot;, // Focus pane 4
+      // &quot;focusPane5&quot;:             &quot;ctrl+alt+5&quot;, // Focus pane 5
+      // &quot;focusPane6&quot;:             &quot;ctrl+alt+6&quot;, // Focus pane 6
+      // &quot;focusPane7&quot;:             &quot;ctrl+alt+7&quot;, // Focus pane 7
+      // &quot;focusPane8&quot;:             &quot;ctrl+alt+8&quot;, // Focus pane 8
+      // &quot;focusPane9&quot;:             &quot;ctrl+alt+9&quot;, // Focus pane 9
+      // &quot;toggleSidebar&quot;:          &quot;ctrl+shift+b&quot;, // Toggle sidebar
+      // &quot;moveWorkspaceUp&quot;:        &quot;ctrl+alt+shift+pageup&quot;, // Move workspace up
+      // &quot;moveWorkspaceDown&quot;:      &quot;ctrl+alt+shift+pagedown&quot;, // Move workspace down
+      // &quot;readOldestUnread&quot;:       &quot;ctrl+alt+u&quot;, // Mark oldest unread read, jump to the next
+      // &quot;find&quot;:                   &quot;ctrl+shift+f&quot;, // Find in terminal
+      // &quot;findNext&quot;:               &quot;ctrl+shift+g&quot;, // Find next
+      // &quot;findPrevious&quot;:           &quot;ctrl+alt+shift+g&quot;, // Find previous
+      // &quot;commandPalette&quot;:         &quot;ctrl+alt+shift+p&quot;, // Command palette
+      // &quot;workspaceSwitcher&quot;:      &quot;ctrl+shift+p&quot;, // Switch workspace…
+      // &quot;reloadConfig&quot;:           &quot;ctrl+alt+shift+,&quot;, // Reload settings (muxbird.json)
+      // &quot;openSettings&quot;:           &quot;ctrl+shift+,&quot;, // Settings
+      // &quot;openSettingsFile&quot;:       null, // Open settings file (muxbird.json)
+      // &quot;reopenPreviousSession&quot;:  &quot;ctrl+alt+shift+o&quot;, // Reopen previous session
+      // &quot;newBrowserTab&quot;:          &quot;ctrl+alt+shift+l&quot;, // New browser tab
+      // &quot;splitBrowserRight&quot;:      &quot;ctrl+alt+shift+d&quot;, // Split browser right
+      // &quot;splitBrowserDown&quot;:       &quot;ctrl+alt+shift+e&quot;, // Split browser down
+      // &quot;focusAddressBar&quot;:        &quot;ctrl+shift+l&quot;, // Focus address bar
+      // &quot;browserBack&quot;:            &quot;ctrl+shift+[&quot;, // Back (also alt+left)
+      // &quot;browserForward&quot;:         &quot;ctrl+shift+]&quot;, // Forward (also alt+right)
+      // &quot;reloadPage&quot;:             &quot;f5&quot;, // Reload page (also ctrl+shift+r)
+      // &quot;hardReloadPage&quot;:         &quot;ctrl+f5&quot;, // Hard reload page
+      // &quot;zoomIn&quot;:                 &quot;ctrl+shift+=&quot;, // Zoom in (page)
+      // &quot;zoomOut&quot;:                &quot;ctrl+shift+-&quot;, // Zoom out (page)
+      // &quot;zoomReset&quot;:              &quot;ctrl+shift+0&quot;, // Reset zoom (page)
+      // &quot;devtools&quot;:               &quot;ctrl+alt+shift+i&quot;, // Developer tools (also f12)
+      // &quot;jsConsole&quot;:              &quot;ctrl+alt+shift+c&quot;, // JavaScript console
+    },
+  },
+}
+</code></pre>
+    </article>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <p class="short">A one-person hobby project, free and open source. Fixes may take a little time. Sorry, and thank you for understanding. &middot; <a href="https://github.com/Chanakya47/muxbird/issues/new/choose">Report a problem</a></p>
+    <div class="foot-row">
+      <span>Muxbird &middot; MIT &middot; &copy; 2026 The Muxbird Authors &middot; no cookies, no trackers</span>
+      <span class="links">
+        <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+        <a href="../docs/index.html">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../docs/privacy.html">Privacy</a>
+        <a href="https://github.com/Chanakya47/muxbird/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/sponsors/Chanakya47">Donate</a>
+      </span>
+    </div>
+    <p class="small">Inspired by <a href="https://github.com/manaflow-ai/cmux">cmux</a>, a macOS app; Muxbird brings its layout and workflow to Windows. Not affiliated with cmux or wmux. The code is original. Product names belong to their owners.</p>
+  </div>
+</footer>
+</body>
+</html>

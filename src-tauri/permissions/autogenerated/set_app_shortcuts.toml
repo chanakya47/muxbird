@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-app-shortcuts"
+description = "Enables the set_app_shortcuts command without any pre-configured scope."
+commands.allow = ["set_app_shortcuts"]
+
+[[permission]]
+identifier = "deny-set-app-shortcuts"
+description = "Denies the set_app_shortcuts command without any pre-configured scope."
+commands.deny = ["set_app_shortcuts"]

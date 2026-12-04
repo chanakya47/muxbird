@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pty-runs-claude"
+description = "Enables the pty_runs_claude command without any pre-configured scope."
+commands.allow = ["pty_runs_claude"]
+
+[[permission]]
+identifier = "deny-pty-runs-claude"
+description = "Denies the pty_runs_claude command without any pre-configured scope."
+commands.deny = ["pty_runs_claude"]

@@ -1,0 +1,94 @@
+name: Release
+
+# Push a tag like v1.7.0 (it must match the version in tauri.conf.json) and this builds the installer, the portable
+# ZIP, the checksums and latest.json (for the in-app updater), and publishes a GitHub Release with the CHANGELOG
+# section as its notes. See scripts/package.ps1 and docs/signing.md.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      # Secrets (Settings → Secrets and variables → Actions). The update key is required; SignPath is optional.
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      HAS_SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      # tests first: no release from a red build
+      - name: Type check and self-checks
+        shell: pwsh
+        run: |
+          npx tsc --noEmit
+          if ($LASTEXITCODE) { exit 1 }
+          foreach ($f in Get-ChildItem src -Filter *.test.ts) { node $f.FullName; if ($LASTEXITCODE) { exit 1 } }
+      - run: npm run build
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Build the installer
+        run: npm run tauri build
+
+      # the programs built here are the public ones: they must not contain a personal path or name
+      - name: Privacy check of the built programs
+        shell: pwsh
+        run: ./scripts/privacy-check.ps1 -Branch HEAD -Owner '${{ github.repository_owner }}' -Exe src-tauri/target/release/muxbird.exe, src-tauri/target/release/mb.exe
+
+      # Authenticode signing through the SignPath Foundation: skipped until the secret exists (docs/signing.md).
+      # It signs the installer, then package.ps1 -SkipBuild makes the update signature on the signed file.
+      - name: Upload the installer for signing
+        if: env.HAS_SIGNPATH == 'true'
+        id: unsigned
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: installer-unsigned
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+      - name: Sign with SignPath
+        if: env.HAS_SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@ced31329c0317e779dad2eec2a7c3bb46ea1343e # v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: muxbird
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+      - name: Use the signed installer
+        if: env.HAS_SIGNPATH == 'true'
+        shell: pwsh
+        run: Copy-Item signed/*-setup.exe src-tauri/target/release/bundle/nsis/ -Force
+
+      - name: Package (ZIP, checksums, latest.json, release notes)
+        shell: pwsh
+        run: ./scripts/package.ps1 -SkipBuild
+
+      - name: Publish the GitHub Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          name: Muxbird ${{ github.ref_name }}
+          body_path: release-out/RELEASE_NOTES.md
+          files: |
+            release-out/Muxbird_*_x64-setup.exe
+            release-out/Muxbird_*_x64-setup.exe.sig
+            release-out/Muxbird_*_x64-portable.zip
+            release-out/Muxbird-setup.exe
+            release-out/Muxbird-portable.zip
+            release-out/SHA256SUMS.txt
+            release-out/latest.json
