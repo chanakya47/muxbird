@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://Chanakya47.github.io/muxbird/sitemap.xml

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-request-quit"
+description = "Enables the app_request_quit command without any pre-configured scope."
+commands.allow = ["app_request_quit"]
+
+[[permission]]
+identifier = "deny-app-request-quit"
+description = "Denies the app_request_quit command without any pre-configured scope."
+commands.deny = ["app_request_quit"]

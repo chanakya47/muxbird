@@ -1,0 +1,183 @@
+# Changelog
+
+All notable changes to Muxbird are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [1.7.1] — A simpler chat list
+
+### Changed
+- The chat list is closed by default, and "Recent" inside it too. Click to open, click to close;
+  Alt+Shift+Right/Left does the same for the active workspace. At most 5 recent chats, then "more…".
+- Recent chats follow what Claude Code's own `/resume` list shows: continued copies, headless (`claude -p`) runs and
+  sidechain files are gone, and the age is that of the last message. Forks Claude lists separately stay separate.
+
+### Added
+- Right-click a recent chat → "Hide from list"; "Show hidden chats" in the command palette.
+- "All time" in the usage dashboard, and `mb usage --all`.
+
+### Fixed
+- The website is published again for each release.
+
+## [1.7.0] — Chats, usage, queues
+
+### Added
+- A chat list under each workspace: open chats, recent chats to resume, and "+ New chat" (Alt+Shift+Up/Down).
+- A usage dashboard from the agents' own files (Ctrl+Alt+Shift+M) and `mb usage --days N --by …`. Figures are estimates.
+- A queue of prompts per chat, with a start time (Ctrl+Alt+Shift+J, `mb queue`). It sends only when the agent's hook
+  says it has finished, and pauses on any question.
+- Workspace templates (`mb new --template`), prompt snippets (Ctrl+Alt+Shift+S), an optional sound when an agent
+  needs you, and a keyboard shortcuts sheet (Ctrl+Shift+/).
+- "Stop all agents" in the tray, and the number of running agents in its tooltip.
+
+### Changed
+- The first time you press ×, Muxbird asks whether to stay in the tray or quit.
+- New installs ask before quitting while an agent is working.
+
+## [1.6.4] — Fixes
+
+### Fixed
+- Ctrl+V attaches an image in Claude Code and Codex even when the clipboard also holds its link or file path.
+- A copied image file can be pasted into Claude Code.
+- The logo on the project page is no longer cut off.
+- Terminals are no longer resized to a tiny or unchanged size while the window is minimized or maximized (a precaution
+  for garbled agent screens).
+
+## [1.6.3] — Why the name, guides, a nicer website
+
+### Added
+- About Muxbird says where the name comes from.
+- How to get in touch (GitHub issues, Discussions, private security reports) is linked from the hobby note.
+- Website: step-by-step guides, a page on free ways to run agents, share previews and a "page not found" page.
+
+## [1.6.2] — Antigravity CLI and Hermes Agent
+
+### Added
+- Antigravity CLI (`agy`) and Hermes Agent are recognised: status dot, tab mark, agent navigator and resume after a
+  restart.
+- `mb install-hooks agy` and `mb install-hooks hermes` (also in Settings). These follow the agents' documentation and
+  have not yet been tried with a signed-in agent.
+
+## [1.6.1] — Memory leak fixed
+
+### Fixed
+- Closed terminals are freed again. A terminal add-on never stopped its cursor-blink timer, so memory grew with every
+  closed terminal and every tab or workspace switch.
+
+### Removed
+- The one-time copy of data from svs_cmux (the old name) and the offer to uninstall it.
+
+## [1.6.0] — Tested end to end
+
+### Added
+- A new website with an animated story page and generated documentation (shortcuts, CLI, agents, settings), built from
+  the source so it can't drift from the app.
+
+### Fixed
+- Confirm and Alert boxes work again in every page, including the built-in browser (a plugin had replaced them, so
+  "Are you sure?" questions were skipped). Choosing a folder now uses Muxbird's own picker.
+- `mb uninstall-hooks` puts your agent's settings file back exactly as it was.
+- The Review tab shows changes agents committed while it was in the background.
+- A session that cannot be saved (read-only or locked file) is logged and shown instead of failing silently.
+- Links printed by programs in the terminal open only when they are http or https.
+- `mb browser type` appends to a field, and modifier keys can be pressed on their own.
+
+### Known issues
+- Opening and closing many terminals in one session slowly grows memory (about 0.5 MB of script memory plus some
+  native memory per closed terminal); restart Muxbird after heavy tab churn. Fixed in 1.6.1.
+
+### Changed
+- The "thank you" note about the project's hobby nature was reworded everywhere (README, About box, welcome screen).
+- The project moved to a new GitHub owner; every link and the update address point to it.
+
+## [1.5.0] — Ready for the public
+
+### Security
+- The `mb` pipe now accepts only the Windows user that runs Muxbird (before, other local accounts could see it).
+- The app's web view has a strict content-security policy.
+- `mb spawn` prompts containing typographic quotes or control characters can no longer break out of the quoted
+  command line.
+- Releases are built by GitHub Actions from pinned third-party actions; Dependabot watches the dependencies;
+  the release build checks its own programs for personal paths.
+
+### Fixed
+- A stray `c` no longer appears at the prompt of a restored PowerShell terminal.
+
+### Changed
+- The copyright holder and installer publisher are now "The Muxbird Authors" / "Muxbird".
+
+## [1.4.0] — Shipping
+
+### Added
+- **Updates:** "Check for updates" (palette and About) asks GitHub for the newest signed version and installs it
+  only when you click (your session is saved first). A check at startup is **opt-in** (welcome screen / Settings →
+  General, off by default); PRIVACY.md says exactly what the request is.
+- **Portable ZIP:** unzip anywhere (even a USB stick) and run `muxbird.exe`; a `portable.txt` next to it keeps
+  all data (settings, session, browser profile, logs) in a `data` folder beside the exe and writes nothing to
+  AppData. A portable copy only tells you when a new ZIP exists.
+- **winget and Scoop:** `winget install Muxbird.Muxbird` (once accepted) and a Scoop bucket in this repository
+  (`scoop bucket add muxbird https://github.com/<owner>/muxbird`, then `scoop install muxbird`).
+- **Releases are built by CI** (GitHub Actions): installer, portable ZIP, `SHA256SUMS.txt` and the update manifest,
+  with the changelog as release notes. Every push runs the type check, the self-checks and the Rust tests.
+- About now links to GitHub, the website, donate and the privacy page.
+
+### Changed
+- `npm run tauri build` signs the update package and needs the maintainer's key; contributors use the
+  unsigned build line in the README.
+
+## [1.3.0] — Standout features
+
+### Added
+- **Phone alerts** (opt-in, Settings → Notifications): "<agent> needs you — <workspace>" on your phone through the
+  free ntfy app, only while you're away from Muxbird (default 60 s), at most one per terminal every 2 minutes.
+  A QR code subscribes your phone; "Send test" checks it. PRIVACY.md lists exactly what is sent.
+- **Usage and cost per agent:** tokens from Claude Code's and Codex's own session files (read-only), with an
+  **estimated** cost from an editable price table (`usage.prices` in muxbird.json). In Ctrl+Shift+A, optionally
+  in the sidebar (`sidebar.showUsage`), and `mb usage [--json]`.
+- **`mb spawn N AGENT "PROMPT"`** (and "Spawn agents on git worktrees…" in the palette): N agents on N new git
+  worktrees of the repo, side by side in a new workspace, plus a **Review** tab: each worktree's diff against its
+  base (j/k files, n/p hunks), "Merge this one" (shows the git commands first, stops on conflicts) and
+  "Clean up the others". `mb review` opens it again.
+- **cmux-compatible CLI:** `mb` accepts cmux's command names, flags and refs (`new-split`, `focus-panel --panel`,
+  `workspace:2`, …); panes get `CMUX_WORKSPACE_ID` / `CMUX_SURFACE_ID`; an optional `cmux` command
+  (Settings → General) for scripts written for cmux. Not affiliated with cmux.
+
+## [1.2.0] — Ready for everyone, all agents
+
+### Added
+- **Windows 10** (22H2) support: the installer installs WebView2 when it's missing.
+- **Every shell:** PowerShell 7, Windows PowerShell, Command Prompt, Git Bash and WSL distributions, from a "+" menu
+  in the tab bar or "New tab: …" in the palette. The sidebar follows the current folder in all of them.
+- **Welcome screen** on the very first start: shell, start folder, and which coding agents to hook up.
+- **Settings screen** (Ctrl+Shift+,): every setting, including shortcuts with conflict warnings. It edits
+  `muxbird.json` and keeps your comments; "Open settings file" still opens the file.
+- **All coding agents:** Claude Code, Codex, Gemini CLI, Qwen Code, Aider, Copilot CLI, Cursor CLI, OpenCode, Amp
+  and Goose are recognised in any terminal, with their state (working / waiting for you / done / idle).
+- **Agent navigator** (Ctrl+Shift+A): every agent in every workspace, the ones waiting for you first.
+  Ctrl+Shift+U now jumps to a waiting agent first.
+- **Notifications for more agents:** `mb install-hooks claude|gemini|codex|aider|--all` (or the Settings / welcome
+  screen) hooks an agent up, backup first; `mb uninstall-hooks` removes only what Muxbird added.
+- **Resume after a restart for every agent that supports it**, switchable per agent.
+- **Problem reports:** if something goes wrong, a banner offers "Copy report" / "Report on GitHub". Nothing is
+  sent automatically, and `mb diagnostics` hides your user folder and name.
+
+### Changed
+- The old `SVS_CMUX_*` environment variables are gone (use `MUXBIRD_*`).
+
+## [1.1.0] — Muxbird
+
+### Changed
+- The app is now called **Muxbird** (it was svs_cmux): `muxbird.exe`, the command-line tool `mb`, the settings
+  file `muxbird.json`, the named pipe `\\.\pipe\muxbird`, and `MUXBIRD_*` environment variables in the terminals.
+- New logo and icons.
+
+### Added
+- On first start, your svs_cmux data (session, settings, window position, browser logins, logs) is **copied**
+  to Muxbird's folders. The old folders are left as they were.
+- A notice offers to re-point Claude Code hooks from the old `svs.exe` to `mb.exe` (with a backup), and one
+  offers to uninstall the old svs_cmux app.
+- "About Muxbird" in the command palette, with the open-source credits.
+- MIT licence, privacy note, security policy, contributing guide.
+
+### Kept for one release
+- The terminals still also get the old `SVS_CMUX_*` environment variables, so hooks installed by svs_cmux keep
+  working until they're re-pointed.

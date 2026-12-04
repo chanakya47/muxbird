@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Browser automation · Muxbird</title>
+  <meta name="description" content="Drive Muxbird's built-in browser from scripts with mb browser.">
+  <meta name="theme-color" content="#0b0b0c">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Muxbird">
+  <meta property="og:title" content="Browser automation · Muxbird">
+  <meta property="og:description" content="Drive Muxbird's built-in browser from scripts with mb browser.">
+  <meta property="og:url" content="https://Chanakya47.github.io/muxbird/docs/browser.html">
+  <meta property="og:image" content="https://Chanakya47.github.io/muxbird/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Muxbird: every agent in one window">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../logo-mark.svg" type="image/svg+xml">
+  <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="../index.html#top"><img src="../logo-mark.svg" alt="" width="32" height="32"><span>Muxbird</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav id="nav" class="main" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../index.html#agents">Agents</a>
+      <span class="has-sub"><a href="../docs/index.html">Docs</a><span class="sub"><a href="../docs/guides.html">Guides</a><a href="../docs/free-agents.html">Free ways to run agents</a></span></span>
+      <a href="../index.html#compare">Compare</a>
+      <a href="../index.html#install">Install</a>
+      <a href="../index.html#faq">FAQ</a>
+      <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+      <a class="btn primary small" href="https://github.com/Chanakya47/muxbird/releases/latest/download/Muxbird-setup.exe">Download</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap docs-wrap">
+    <nav class="docs-nav" aria-label="Documentation"><h2>Docs</h2><a href="../docs/getting-started.html">Getting started</a><a href="../docs/guides.html">Guides</a><a href="../docs/free-agents.html">Free ways to run agents</a><a href="../docs/shortcuts.html">Keyboard shortcuts</a><a href="../docs/cli.html">CLI reference</a><a href="../docs/agents.html">Agents</a><a href="../docs/configuration.html">Configuration</a><a href="../docs/browser.html" aria-current="page">Browser automation</a><a href="../docs/phone-alerts.html">Phone alerts</a><a href="../docs/troubleshooting.html">Troubleshooting</a><a href="../docs/privacy.html">Privacy</a><a href="../changelog.html">Changelog</a></nav>
+    <article class="prose">
+<h1>Browser automation</h1>
+<p class="lede">Muxbird has a built-in browser (WebView2) in a pane or tab, and <code>mb browser</code> can drive it: open pages, click, type, wait, read the page's structure, take screenshots. Scripts and agents can use it to look at the app they just built.</p>
+<h2 id="basics">Basics</h2>
+<ul>
+<li>Open one with <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>L</kbd> (a tab) or from the command line: <code>mb browser open http://localhost:5173</code>.</li>
+<li>Links to <code>localhost</code> in a terminal open in a browser tab beside it (a setting turns this off).</li>
+<li>It keeps its own profile in <code>%LOCALAPPDATA%\Muxbird-data</code>, so logins and cookies survive a restart.</li>
+<li>Pages in the built-in browser have <strong>no access</strong> to any Muxbird command: the app's commands are granted to the main window only.</li>
+</ul>
+<h2 id="targets">Targets and snapshots</h2>
+<p>A <em>target</em> is a CSS selector or a snapshot ref like <code>@e12</code>. <code>mb browser snapshot --interactive</code> prints the page's structure with a ref next to every element you can interact with, so you can click without writing selectors:</p>
+<pre><code>mb browser snapshot --interactive
+mb browser click @e4
+mb browser fill @e2 "me@example.com"
+mb browser wait --text "Signed in"
+mb browser screenshot --out C:\temp\page.png</code></pre>
+<p>Add <code>--snapshot-after</code> to an action to print a fresh snapshot when it finishes. <code>--json</code> prints JSON.</p>
+<h2 id="all">Every subcommand</h2>
+<pre><code>  open URL | open-split URL [--down] | identify | navigate URL | back | forward | reload [--hard] | url
+  focus-webview | zoom in|out|reset | devtools
+  wait [--load-state complete] [--selector S] [--text T] [--url-contains U] [--function JS] [--timeout-ms N]
+  click|dblclick|hover|focus|check|uncheck|scroll-into-view TARGET | type TARGET TEXT | fill TARGET TEXT
+  press|keydown|keyup KEY (Enter, Control+a, …) | select TARGET VALUE | scroll [--dy N] [--dx N] [--selector S]
+  snapshot [--interactive] [--compact] [--selector S] [--max-depth N] | screenshot --out PATH [--full-page]
+  get title|url|text|html|value|attr|count|box|styles [TARGET] [--attr A] [--property P]
+  is visible|enabled|checked TARGET | find role|text|label|placeholder|alt|title|testid VALUE [--name N] [--first|--last|--nth N]
+  highlight TARGET | eval EXPR | eval --script FILE | addinitscript JS | addscript JS | addstyle CSS
+  cookies get [--name N] | cookies set NAME VALUE [--domain D] [--path P] | cookies clear [--name N | --all]
+  storage local|session get [KEY] | set KEY VALUE | clear
+  tab list | tab new [URL] | tab switch INDEX|ID | tab close [ID]
+  console list|clear | errors list|clear | dialog accept [TEXT] | dialog dismiss
+  --json for JSON output; --snapshot-after on actions prints a fresh interactive snapshot</code></pre>
+<h2 id="limits">Limits</h2>
+<p>Back and forward history isn't restored after a restart. There is no frame or download automation. Muxbird only asks the page to do what a user could: it does not bypass the page's own security.</p>
+    </article>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <p class="short">A one-person hobby project, free and open source. Fixes may take a little time. Sorry, and thank you for understanding. &middot; <a href="https://github.com/Chanakya47/muxbird/issues/new/choose">Report a problem</a></p>
+    <div class="foot-row">
+      <span>Muxbird &middot; MIT &middot; &copy; 2026 The Muxbird Authors &middot; no cookies, no trackers</span>
+      <span class="links">
+        <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+        <a href="../docs/index.html">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../docs/privacy.html">Privacy</a>
+        <a href="https://github.com/Chanakya47/muxbird/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/sponsors/Chanakya47">Donate</a>
+      </span>
+    </div>
+    <p class="small">Inspired by <a href="https://github.com/manaflow-ai/cmux">cmux</a>, a macOS app; Muxbird brings its layout and workflow to Windows. Not affiliated with cmux or wmux. The code is original. Product names belong to their owners.</p>
+  </div>
+</footer>
+</body>
+</html>

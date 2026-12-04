@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Guides · Muxbird</title>
+  <meta name="description" content="Step by step: several agents on one project, review, notifications, previews, restarts.">
+  <meta name="theme-color" content="#0b0b0c">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Muxbird">
+  <meta property="og:title" content="Guides · Muxbird">
+  <meta property="og:description" content="Step by step: several agents on one project, review, notifications, previews, restarts.">
+  <meta property="og:url" content="https://Chanakya47.github.io/muxbird/docs/guides.html">
+  <meta property="og:image" content="https://Chanakya47.github.io/muxbird/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Muxbird: every agent in one window">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../logo-mark.svg" type="image/svg+xml">
+  <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="../index.html#top"><img src="../logo-mark.svg" alt="" width="32" height="32"><span>Muxbird</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav id="nav" class="main" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../index.html#agents">Agents</a>
+      <span class="has-sub"><a href="../docs/index.html">Docs</a><span class="sub"><a href="../docs/guides.html">Guides</a><a href="../docs/free-agents.html">Free ways to run agents</a></span></span>
+      <a href="../index.html#compare">Compare</a>
+      <a href="../index.html#install">Install</a>
+      <a href="../index.html#faq">FAQ</a>
+      <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+      <a class="btn primary small" href="https://github.com/Chanakya47/muxbird/releases/latest/download/Muxbird-setup.exe">Download</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap docs-wrap">
+    <nav class="docs-nav" aria-label="Documentation"><h2>Docs</h2><a href="../docs/getting-started.html">Getting started</a><a href="../docs/guides.html" aria-current="page">Guides</a><a href="../docs/free-agents.html">Free ways to run agents</a><a href="../docs/shortcuts.html">Keyboard shortcuts</a><a href="../docs/cli.html">CLI reference</a><a href="../docs/agents.html">Agents</a><a href="../docs/configuration.html">Configuration</a><a href="../docs/browser.html">Browser automation</a><a href="../docs/phone-alerts.html">Phone alerts</a><a href="../docs/troubleshooting.html">Troubleshooting</a><a href="../docs/privacy.html">Privacy</a><a href="../changelog.html">Changelog</a></nav>
+    <article class="prose">
+<h1>Guides</h1>
+<p class="lede">Eight common jobs, step by step. The examples use a project folder called <code>shop</code>; use your own.</p>
+<ul><li><a href="#parallel">Run several agents on one project without clashes</a></li><li><a href="#split">Split one job into parts</a></li><li><a href="#review">Let one agent review another's work</a></li><li><a href="#needs-you">Know who needs you</a></li><li><a href="#preview">Preview a local site in the built-in browser</a></li><li><a href="#restart">Pick up after a restart</a></li><li><a href="#chats">Switch between chats</a></li><li><a href="#queue">Queue tasks overnight safely</a></li></ul>
+
+<h2 id="parallel">1. Run several agents on one project without clashes</h2>
+<p class="need"><strong>You'll need:</strong> a Git project with everything committed, and at least one coding agent installed.</p>
+<ol><li>Why: two agents editing the same folder overwrite each other. A <em>git worktree</em> is a second folder of the same project on its own branch, so each agent gets its own copy.</li><li>The short way: in a pane inside the project, run <code>mb spawn 3 claude 'fix the flaky test'</code> (also <code>codex</code>, <code>gemini</code> or <code>qwen</code>). You get three folders next to the project, each on its own branch, side by side in a new workspace, plus a <em>Review</em> tab. The same thing is in the command palette (<kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>P</kbd>) as <em>Spawn agents on git worktrees…</em>.</li><li>By hand, for any agent: make a folder per agent with <code>git worktree add ../shop-api -b api</code>.</li><li>Split the pane with <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>D</kbd> or <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>E</kbd>, go into one folder per pane with <code>cd</code>, and start an agent in each.</li><li>When an agent is done, commit on its branch, then merge from the main folder with <code>git merge api</code>.</li><li>Remove a folder you no longer need with <code>git worktree remove ../shop-api</code>.</li></ol>
+<div class="mock scene gmock" data-scene data-t="500,1300,2100,2900" role="img" aria-label="Three agents, each in its own worktree and branch">
+<button type="button" class="replay js-only" data-replay>Replay</button>
+<div class="card-m" aria-hidden="true"><pre class="term small"><span class="reveal-line" data-at="1"><span class="a">&gt;</span> mb spawn 3 claude 'fix the flaky test'</span>
+<span class="reveal-line" data-at="2"><span class="m">shop-flaky-1  on flaky/1</span>  <span class="b">working</span></span>
+<span class="reveal-line" data-at="3"><span class="m">shop-flaky-2  on flaky/2</span>  <span class="w">needs you</span></span>
+<span class="reveal-line" data-at="4"><span class="m">shop-flaky-3  on flaky/3</span>  <span class="g">done</span></span></pre></div></div>
+<div class="callout"><strong>What can go wrong</strong><ul><li><code>mb spawn</code> stops if the project has uncommitted changes. Commit them first.</li><li>Some agents' sandboxes can't commit inside a worktree. Commit from the main folder instead: <code>git -C ../shop-api add -A</code>, then <code>git -C ../shop-api commit</code>.</li><li>A new worktree has no installed packages (<code>node_modules</code> and the like). Install them there if the agent needs to run the code.</li></ul></div>
+
+<h2 id="split">2. Split one job into parts</h2>
+<p class="need"><strong>You'll need:</strong> a Git project, and one pane per part (for a web page: HTML, CSS and JavaScript).</p>
+<ol><li>Write a short plan file, for example <code>PLAN.md</code>: what the whole thing should do, who owns which files, and the names the parts share (class names, element ids, function names).</li><li>Commit the plan, so every worktree starts with it: <code>git add PLAN.md</code>, then <code>git commit -m "plan"</code>.</li><li>Make a worktree per part: <code>git worktree add ../shop-html -b html</code>, and the same for <code>css</code> and <code>js</code>.</li><li>Open a pane per part with <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>D</kbd> and <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>E</kbd>, and start an agent in each folder.</li><li>Tell each one: “Read PLAN.md first. You own only the HTML files (or CSS, or JS). Commit when you are done.”</li><li>When all three are done, ask one agent in the main folder to merge: “Merge the branches html, css and js, fix conflicts, and check the page against PLAN.md.”</li></ol>
+<div class="mock scene gmock" data-scene data-t="500,1300,2100,2900,3700" role="img" aria-label="A plan file read by three agents, then merged">
+<button type="button" class="replay js-only" data-replay>Replay</button>
+<div class="card-m" aria-hidden="true"><pre class="term small"><span class="reveal-line" data-at="1"><span class="m">PLAN.md</span>  who owns what, shared names</span>
+<span class="reveal-line" data-at="2"><span class="b">html</span>  reads PLAN.md, edits index.html</span>
+<span class="reveal-line" data-at="3"><span class="b">css</span>   reads PLAN.md, edits style.css</span>
+<span class="reveal-line" data-at="4"><span class="b">js</span>    reads PLAN.md, edits app.js</span>
+<span class="reveal-line" data-at="5"><span class="g">merge</span> one agent merges html + css + js</span></pre></div></div>
+<div class="callout"><strong>What can go wrong</strong><ul><li>Two agents editing the same file leads to merge conflicts. Give every file one owner.</li><li>If the parts don't fit together, the plan was missing a shared name. Add it to <code>PLAN.md</code>, commit, and tell the agents to read it again.</li></ul></div>
+
+<h2 id="review">3. Let one agent review another's work</h2>
+<p class="need"><strong>You'll need:</strong> worktrees made by <code>mb spawn</code> (guide 1), with some work in them.</p>
+<ol><li>Open the Review tab: it is already there after <code>mb spawn</code>; later, run <code>mb review</code> in the project.</li><li>Pick a worktree to see what it changed. <kbd>J</kbd> and <kbd>K</kbd> move between files, <kbd>N</kbd> and <kbd>P</kbd> between changes, <kbd>R</kbd> reloads.</li><li>For a second opinion, open a pane in that worktree's folder, start another agent and ask: “Review the changes on this branch against main. List problems; don't change files.”</li><li>Happy with one? <em>Merge this one</em> shows the exact git commands before running them.</li><li><em>Clean up the others</em> removes the other worktrees and their branches, after asking.</li></ol>
+
+<div class="callout"><strong>What can go wrong</strong><ul><li>A merge conflict stops the merge. Muxbird never resolves it for you: fix it in the project folder, or ask an agent to.</li><li><em>Clean up the others</em> deletes their work for good. Merge or copy anything you want to keep first.</li></ul></div>
+
+<h2 id="needs-you">4. Know who needs you</h2>
+<p class="need"><strong>You'll need:</strong> agents running in a few panes or workspaces.</p>
+<ol><li>Watch the sidebar: a blue dot means working, amber means it needs you, green means done.</li><li>For the most precise state, let the agent report it: <code>mb install-hooks claude</code> (see the <a href="agents.html">Agents page</a> for the others). It backs up the agent's settings file first.</li><li>Press <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>U</kbd> to jump straight to an agent that needs you.</li><li>Press <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>A</kbd> to list every agent, waiting ones first.</li><li>Going away from the desk? Turn on <a href="phone-alerts.html">phone alerts</a> in Settings (<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>,</kbd>).</li></ol>
+
+<div class="callout"><strong>What can go wrong</strong><ul><li>Without a hook, Muxbird guesses from the process, title and output, and may show “done” while the agent is still thinking.</li><li>No phone alert? It is sent only while you are away from Muxbird. Use <em>Send test</em> in Settings.</li></ul></div>
+
+<h2 id="preview">5. Preview a local site in the built-in browser</h2>
+<p class="need"><strong>You'll need:</strong> a project with a local web server (or any static folder).</p>
+<ol><li>Start the server in a pane, for example <code>npm run dev</code> or <code>python -m http.server 8000</code>.</li><li>Within a few seconds the port (such as <code>:8000</code>) appears under the workspace name in the sidebar.</li><li>Click it: the page opens in the built-in browser beside your terminal.</li><li>Or open a browser tab yourself with <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>L</kbd>; <kbd>F5</kbd> reloads and <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>I</kbd> opens the developer tools.</li><li>An agent can look at the page too: <code>mb browser snapshot --interactive</code>.</li></ol>
+<div class="mock scene gmock" data-scene data-t="500,1300,2100,2900" role="img" aria-label="A server's port appears in the sidebar and opens in the built-in browser">
+<button type="button" class="replay js-only" data-replay>Replay</button>
+<div class="card-m" aria-hidden="true"><pre class="term small"><span class="reveal-line" data-at="1"><span class="a">&gt;</span> npm run dev</span>
+<span class="reveal-line" data-at="2"><span class="m">listening on http://localhost:5173</span></span>
+<span class="reveal-line" data-at="3"><span class="m">sidebar:</span> shop  <span class="b">:5173</span></span>
+<span class="reveal-line" data-at="4"><span class="g">click</span> → page opens beside the terminal</span></pre></div></div>
+<div class="callout"><strong>What can go wrong</strong><ul><li>No port in the sidebar? The server must be started from a pane in that workspace.</li><li>The click opens your normal browser instead if “open local links in the app” is off in Settings.</li></ul></div>
+
+<h2 id="restart">6. Pick up after a restart</h2>
+<p class="need"><strong>You'll need:</strong> nothing special: Muxbird saves the session by itself.</p>
+<ol><li>Close Muxbird and open it again. Workspaces, splits and tabs, folders, scrollback, browser pages and the window position come back.</li><li>For an agent with a resume command, Muxbird types it into the pane (for example <code>claude --resume</code>). The <a href="agents.html">Agents page</a> lists them.</li><li>Closed something you wanted? <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>T</kbd> reopens a tab; <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>O</kbd> adds the previous session's workspaces.</li></ol>
+
+<div class="callout"><strong>What can go wrong</strong><ul><li>Running programs do <strong>not</strong> survive: dev servers, builds and watchers must be started again.</li><li>Browser back/forward history is not restored.</li><li>Some agents can't resume an exact conversation; you get the latest one in that folder, or nothing.</li></ul></div>
+
+<h2 id="chats">7. Switch between chats</h2>
+<p class="need"><strong>You'll need:</strong> a workspace where you have used Claude Code or Codex before.</p>
+<ol><li>Click the arrow beside a workspace to list its open chats. Click one to go to it; <kbd>Alt</kbd><kbd>Shift</kbd><kbd>Down</kbd> and <kbd>Alt</kbd><kbd>Shift</kbd><kbd>Up</kbd> step through them.</li><li>Open <em>Recent</em> for past chats of the same folder, as Claude Code lists them. Click one to resume it in a new tab: you can keep an Opus chat and a Sonnet chat open side by side instead of quitting one to resume the other.</li><li><em>+ New chat</em> starts a new one (only the agents installed on your PC are listed).</li><li>Click the arrow again to close it (right-click a recent chat to hide it); <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>P</kbd> then “Go to chat” finds any chat by name.</li></ol>
+
+<div class="callout"><strong>What can go wrong</strong><ul><li>Past chats come from the agents' own session files. A chat started in another folder is listed under that folder.</li><li>Resuming types <code>claude --resume</code> or <code>codex resume</code> into a new tab; if the agent asks something, you answer it.</li></ul></div>
+
+<h2 id="queue">8. Queue tasks overnight safely</h2>
+<p class="need"><strong>You'll need:</strong> Claude Code (or Gemini CLI, Antigravity, Hermes) with Muxbird's hooks turned on (Settings → Agents).</p>
+<ol><li>Start the agent and let it finish its greeting. Press <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>J</kbd> and add one prompt per task, small and independent. <code>mb queue add "text"</code> does the same.</li><li>For later, set <em>Start at</em> in the queue panel, or run <code>mb queue start --at 23:30</code>.</li><li>Decide beforehand what the agent may do without asking, using the agent's own permission settings. Any question pauses the queue until you answer it.</li><li>Leave Muxbird running (the tray is fine) and stop the PC from sleeping: Muxbird does not wake it. A queue whose time passed during sleep starts on wake and says it was late.</li><li>Commit your work first, so you can look at the changes in the morning and undo them.</li></ol>
+
+<div class="callout"><strong>What can go wrong</strong><ul><li>A question, a permission prompt or an error stops the queue where it is. Muxbird never answers for you.</li><li>If you type into the terminal without sending, the queue waits, so your text is never mixed with a prompt.</li><li>After a restart queues come back paused: press Resume.</li><li>Codex and Aider can't be queued: they give no signal that tells “finished” apart from “asking you”.</li></ul></div>
+    </article>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <p class="short">A one-person hobby project, free and open source. Fixes may take a little time. Sorry, and thank you for understanding. &middot; <a href="https://github.com/Chanakya47/muxbird/issues/new/choose">Report a problem</a></p>
+    <div class="foot-row">
+      <span>Muxbird &middot; MIT &middot; &copy; 2026 The Muxbird Authors &middot; no cookies, no trackers</span>
+      <span class="links">
+        <a href="https://github.com/Chanakya47/muxbird">GitHub</a>
+        <a href="../docs/index.html">Docs</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../docs/privacy.html">Privacy</a>
+        <a href="https://github.com/Chanakya47/muxbird/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/sponsors/Chanakya47">Donate</a>
+      </span>
+    </div>
+    <p class="small">Inspired by <a href="https://github.com/manaflow-ai/cmux">cmux</a>, a macOS app; Muxbird brings its layout and workflow to Windows. Not affiliated with cmux or wmux. The code is original. Product names belong to their owners.</p>
+  </div>
+</footer>
+</body>
+</html>
