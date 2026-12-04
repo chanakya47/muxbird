@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-browser-focus-main"
+description = "Enables the browser_focus_main command without any pre-configured scope."
+commands.allow = ["browser_focus_main"]
+
+[[permission]]
+identifier = "deny-browser-focus-main"
+description = "Denies the browser_focus_main command without any pre-configured scope."
+commands.deny = ["browser_focus_main"]

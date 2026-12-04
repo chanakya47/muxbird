@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-clipboard-probe"
+description = "Enables the clipboard_probe command without any pre-configured scope."
+commands.allow = ["clipboard_probe"]
+
+[[permission]]
+identifier = "deny-clipboard-probe"
+description = "Denies the clipboard_probe command without any pre-configured scope."
+commands.deny = ["clipboard_probe"]

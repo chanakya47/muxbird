@@ -1,0 +1,20 @@
+// App commands are declared in an app manifest so each one needs an explicit permission.
+// Only the main UI webview's capability grants them: browser surfaces (child webviews) can't
+// call any app command, whatever page or origin they show.
+const COMMANDS: &[&str] = &[
+    "pty_spawn", "pty_write", "pty_resize", "pty_kill",
+    "git_branch", "pty_ports", "api_reply",
+    "browser_create", "browser_set_bounds", "browser_show", "browser_focus", "browser_focus_main", "browser_navigate",
+    "browser_back", "browser_forward", "browser_reload", "browser_stop", "browser_zoom", "browser_devtools",
+    "browser_close", "browser_cdp", "browser_logs", "browser_pending_dialog", "browser_dialog",
+    "browser_eval", "browser_screenshot",
+    "session_save", "session_load", "session_export", "session_read", "app_quit",
+    "set_app_shortcuts", "browser_close_all", "app_hold_quit", "app_portable", "config_path", "config_read", "config_init", "config_open", "theme_read", "path_is_dir", "log_write", "shells_list", "pty_agents", "config_write", "agent_hooks", "cmux_shim", "problem_report", "phone_send", "agent_usage", "git_available", "spawn_prepare", "spawn_groups", "spawn_diff", "spawn_merge", "spawn_cleanup", "log_open", "pty_runs_claude", "claude_hooks_status", "claude_hooks_fix", "pty_busy", "launch_folder", "app_request_quit", "app_start_minimized", "set_unread", "set_close_to_tray", "set_global_hotkey", "pick_folder", "clipboard_probe",
+];
+
+fn main() {
+    tauri_build::try_build(
+        tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)),
+    )
+    .expect("failed to run tauri-build");
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-spawn-prepare"
+description = "Enables the spawn_prepare command without any pre-configured scope."
+commands.allow = ["spawn_prepare"]
+
+[[permission]]
+identifier = "deny-spawn-prepare"
+description = "Denies the spawn_prepare command without any pre-configured scope."
+commands.deny = ["spawn_prepare"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-spawn-groups"
+description = "Enables the spawn_groups command without any pre-configured scope."
+commands.allow = ["spawn_groups"]
+
+[[permission]]
+identifier = "deny-spawn-groups"
+description = "Denies the spawn_groups command without any pre-configured scope."
+commands.deny = ["spawn_groups"]
