@@ -21,11 +21,13 @@ const TOC = [
   ["restart", "Pick up after a restart"],
   ["chats", "Switch between chats"],
   ["queue", "Queue tasks overnight safely"],
+  ["dispatch", "Split one goal across several agents (Dispatch)"],
+  ["snapshots", "Save your setup and see what your agents did"],
 ];
 
 export function pageGuides(k) {
   return `<h1>Guides</h1>
-<p class="lede">Eight common jobs, step by step. The examples use a project folder called <code>shop</code>; use your own.</p>
+<p class="lede">Ten common jobs, step by step. The examples use a project folder called <code>shop</code>; use your own.</p>
 <ul>${TOC.map(([id, t]) => `<li><a href="#${id}">${t}</a></li>`).join("")}</ul>
 
 ${guide("parallel", "1. Run several agents on one project without clashes",
@@ -125,7 +127,28 @@ ${guide("queue", "8. Queue tasks overnight safely",
   [`A question, a permission prompt or an error stops the queue where it is. Muxbird never answers for you.`,
    `If you type into the terminal without sending, the queue waits, so your text is never mixed with a prompt.`,
    `After a restart queues come back paused: press Resume.`,
-   `Codex and Aider can't be queued: they give no signal that tells “finished” apart from “asking you”.`])}`;
+   `Codex and Aider can't be queued: they give no signal that tells “finished” apart from “asking you”.`])}
+
+${guide("dispatch", "9. Split one goal across several agents (Dispatch)",
+  "at least one coding agent installed; for the Code option, a Git project with everything committed.",
+  [`Press ${k("dispatch")} (or use <em>Dispatch…</em> in the command palette or the “+” menu). Type the goal and, if you like, the parts after a colon: <code>Study for the exam: maths, science, history, civics</code>. Press Enter.`,
+   `Check the parts. You can rename, add, remove and reorder them (1 to 8). <em>Suggest parts</em> asks a one-off Claude (no tools, nothing is changed) to propose a split; it only fills the list, and you edit it before starting.`,
+   `Pick the agent and model for each part (only agents installed on your PC are listed). Choose <em>Code</em> (each part gets its own git worktree and branch, as in <code>mb spawn</code>) or <em>No code</em> (all work in this folder; each writes <code>dispatch/&lt;goal&gt;/&lt;part&gt;.md</code>, never overwriting a file). Optionally tick <em>head chef</em>: when all parts are done, one more agent starts to combine the results.`,
+   `Press Start. A workspace opens with one pane per part, each agent starts. Claude with Muxbird's hooks gets its task pasted once it reports ready; every other agent shows "ready to send" and waits for your <em>Send task</em> click on the board (or <em>Send all</em>), because Muxbird cannot tell a prompt from a trust or login question. Watch progress in the <em>Dispatch board</em> (command palette) or the <code>⇶ 2/4 done</code> mark on the workspace; one notification says when every part has ended.`,
+   `From a shell: <code>mb dispatch "Study" --part "Maths=claude:opus" --part "Science=codex" --no-code</code>, then <code>mb dispatch status</code>.`],
+  [`<strong>Usage.</strong> Starting N agents at once means N× the usage of one chat, each on its own plan or quota. Muxbird says so before you press Start.`,
+   `Muxbird never answers for an agent. If one asks a question (for example to trust a new folder) that part waits for you; nothing is pasted until Claude's hook says it is ready or you click Send task. An agent that merely went quiet shows "probably done" (use Mark done); only its own stop signal counts as done.`,
+   `If an agent stops without writing its file or committing, the board says “finished without a result” instead of hiding it.`,
+   `The agents are independent: they cannot see each other's work, so give each a part that does not depend on another's output.`])}
+
+${guide("snapshots", "10. Save your setup and see what your agents did",
+  "nothing special.",
+  [`Save everything you have open (workspaces, layouts, tabs, folders, browser pages, the agents to resume) under a name: command palette → <em>Save snapshot…</em>, or <code>mb snapshot save NAME</code>. They are listed in Settings → Snapshots.`,
+   `<em>Open</em> adds a snapshot's workspaces next to yours; <em>Replace current…</em> asks first, then opens it and closes what was open. You can also rename, export and delete snapshots.`,
+   `A snapshot made on this PC resumes its agents like a normal restart. A snapshot from another PC only <em>types</em> each resume command; you press Enter.`,
+   `Press ${k("activityLog")} for the activity timeline: when each agent started, worked, waited for you (with the first line of its question, if a notification carried one), finished or closed, plus dispatch and queue events. Pick a day, filter by workspace or agent, click an event to jump to its tab.`],
+  [`The activity log holds only what Muxbird itself saw (states and notifications), never what is on an agent's screen. It stays on this PC and is deleted after 30 days (a setting).`,
+   `A snapshot does not keep running programs, only how to start them again.`])}`;
 }
 
 const AGENTS_TABLE = [

@@ -41,6 +41,9 @@ jobs:
           if ($failed) { exit 1 }
 
       # the website's docs (shortcuts, CLI, agents, settings) are generated from the source; this fails if they drifted
+      - name: No test-only names in source
+        run: node scripts/no-test-names.mjs
+
       - name: Website generator check
         run: node scripts/gen-site.mjs --check
 

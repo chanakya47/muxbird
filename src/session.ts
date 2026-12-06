@@ -9,6 +9,7 @@ import { workspaces, activeId, restoreSnapshot } from "./workspaces";
 import { setSidebar, sidebarMode } from "./sidebarstate";
 import { logError } from "./log";
 import { confirmQuit } from "./closing";
+import { attachDispatches, dispatchesJson } from "./dispatch";
 import { hideNotice, showNotice } from "./hooksnotice";
 import { SCHEMA_VERSION, capScrollback, layoutToJson, planSnapshot, type SnapshotJson, type SurfaceJson } from "./sessionmodel";
 
@@ -24,12 +25,14 @@ function surfaceJson(s: Surface): SurfaceJson {
   return { kind: "terminal", name: s.name, cwd: s.cwd, scrollback: capScrollback(text), agent, shell: s.shell, ...(s.queue ? { queue: s.queue } : {}) };
 }
 
-export function buildSnapshot(): SnapshotJson {
+export function buildSnapshot(withDispatches = true): SnapshotJson {
+  const dispatches = withDispatches ? dispatchesJson() : [];
   return {
     schemaVersion: SCHEMA_VERSION,
     savedAt: new Date().toISOString(),
     activeWorkspace: Math.max(0, workspaces.findIndex((w) => w.id === activeId)),
     ...(sidebarMode() === "full" ? {} : { sidebar: sidebarMode() }),
+    ...(dispatches.length ? { dispatches } : {}),
     workspaces: workspaces.map((ws) => ({
       name: ws.name,
       color: ws.color ?? null,
@@ -72,6 +75,7 @@ export async function restoreAtStartup(): Promise<boolean> {
     previous = planSnapshot(text);
     if (!previous.workspaces.length) return false;
     await restoreSnapshot(previous, { trusted: true, selectSaved: true });
+    attachDispatches(previous.dispatches);
     if (previous.sidebar) setSidebar(previous.sidebar);
     return workspaces.length > 0;
   } catch (e) {

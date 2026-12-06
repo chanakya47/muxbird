@@ -11,7 +11,8 @@ use std::os::windows::process::CommandExt;
 #[path = "../paths.rs"]
 mod paths;
 
-const PIPE: &str = r"\\.\pipe\muxbird-test";
+// test builds set MUXBIRD_TEST_PIPE when compiling; the constant itself is never edited
+const PIPE: &str = match option_env!("MUXBIRD_TEST_PIPE") { Some(p) => p, None => r"\\.\pipe\muxbird" };
 /// Child processes (reg, where) must not flash a console window when the app runs mb.exe in the background.
 const NO_WINDOW: u32 = 0x0800_0000;
 
@@ -24,6 +25,9 @@ workspaces:
   mb spawn N AGENT 'PROMPT' [--base B] [--name P]   N agents (claude|codex|gemini|qwen) on N new git worktrees
                                            of this repo, side by side in a new workspace (+ a Review tab)
   mb review [--name P]                    the Review tab (diff + merge) for this repo's spawned worktrees
+  mb dispatch GOAL --part TITLE=AGENT[:MODEL] … (--code|--no-code) [--chef AGENT[:MODEL]] [--layout NAME]
+                                           split one goal across 1-8 agents (each uses its own quota: N agents = N x the usage)
+  mb dispatch list|status [--json]         the Dispatch board: each part's state and result
   mb current-workspace [--json]
   mb new [--cwd PATH] [--name NAME]       new workspace
   mb new --template NAME                  new workspace from a saved template (runs its commands)
@@ -74,6 +78,7 @@ browser (mb browser [--surface ID] SUBCOMMAND …; TARGET = CSS selector or snap
   console list|clear | errors list|clear | dialog accept [TEXT] | dialog dismiss
   --json for JSON output; --snapshot-after on actions prints a fresh interactive snapshot
 session:
+  mb snapshot save|open|delete NAME | list [--replace]   named session snapshots (Settings > Snapshots)
   mb restore-session                      add the previous session's workspaces (= Ctrl+Alt+Shift+O)
   mb restore-session --from PATH          add workspaces from a session file (Claude resume is typed, not run)
   mb restore-session --export PATH [--force]   write the current session to a file
@@ -213,7 +218,11 @@ fn parse(args: &[String], valued: &[&str], boolean: &[&str]) -> Result<(Vec<Stri
             } else if valued.contains(&name) {
                 let v = it.next().ok_or_else(|| Failure::Usage(format!("--{name} needs a value")))?;
                 let key = if name == "tab" { "surface" } else { name }; // --tab = --surface
-                flags.insert(key.to_string(), v.clone());
+                // --part may repeat (mb dispatch): the values are joined with a separator no one types
+                match flags.get_mut(key) {
+                    Some(old) if key == "part" => { old.push('\u{1f}'); old.push_str(v); }
+                    _ => { flags.insert(key.to_string(), v.clone()); }
+                }
             } else {
                 return Err(Failure::Usage(format!("unknown option --{name}")));
             }
@@ -246,6 +255,8 @@ fn spec(cmd: &str) -> Option<Spec> {
         "focus" => (&[], &[], &["id"], 1),
         "spawn" => (&["base", "name", "cwd"], &[], &["n", "agent", "prompt"], 3),
         "review" => (&["name", "cwd"], &[], &[], 0),
+        "dispatch" => (&["part", "chef", "layout", "cwd"], &["code", "no-code", "json"], &["goal"], 1),
+        "snapshot" => (&[], &["json", "replace"], &["action", "name"], 1),
         "rename" => (&["workspace"], &[], &["name"], 1),
         "layout" => (&["workspace"], &[], &["name"], 1),
         "notify" => (&["title", "subtitle", "body", "surface", "tab", "pane"], &[], &["body"], 0),
@@ -490,6 +501,38 @@ fn build_args(cmd: &str, rest: &[String]) -> Result<(Map<String, Value>, HashMap
                 args.insert("cwd".into(), json!(c.to_string_lossy()));
             }
         }
+        "dispatch" => {
+            if pos[0] == "list" || pos[0] == "status" {
+                args.insert("action".into(), json!("status"));
+            } else {
+                if flags.contains_key("code") == flags.contains_key("no-code") {
+                    return Err(usage("dispatch needs exactly one of --code or --no-code"));
+                }
+                args.insert("code".into(), json!(flags.contains_key("code")));
+                let parts: Vec<&str> = flags.get("part").map(|p| p.split('\u{1f}').collect()).unwrap_or_default();
+                if parts.is_empty() || parts.len() > 8 || parts.iter().any(|p| !p.contains('=')) {
+                    return Err(usage("dispatch needs 1 to 8 --part \"title=agent:model\""));
+                }
+                args.insert("parts".into(), json!(parts));
+                args.remove("part");
+                let cwd = flags.get("cwd").cloned().map(std::path::PathBuf::from).or_else(|| std::env::current_dir().ok());
+                if let Some(c) = cwd.and_then(|c| std::path::absolute(c).ok()) {
+                    args.insert("cwd".into(), json!(c.to_string_lossy()));
+                }
+            }
+        }
+        "snapshot" => {
+            let act = pos[0].as_str();
+            if !["save", "list", "open", "delete"].contains(&act) {
+                return Err(usage("snapshot needs save, list, open or delete"));
+            }
+            if act != "list" && pos.len() < 2 {
+                return Err(usage(&format!("snapshot {act} needs a NAME")));
+            }
+            if flags.contains_key("replace") {
+                args.insert("replace".into(), json!(true));
+            }
+        }
         "set-status" if flags.contains_key("priority") => {
             args.insert("priority".into(), number(&flags["priority"], "--priority")?);
         }
@@ -551,6 +594,26 @@ fn print_result(cmd: &str, data: &Value, flags: &HashMap<String, String>) {
             println!("review and merge in the workspace's \"Review\" tab (or: mb review)");
         }
         "review" => println!("opened the Review tab"),
+        "dispatch" if !json_flag && data["dispatches"].is_array() => {
+            for d in data["dispatches"].as_array().into_iter().flatten() {
+                println!("{}  {}  ({})", d["pill"].as_str().unwrap_or(""), d["goal"].as_str().unwrap_or(""), d["summary"].as_str().unwrap_or(""));
+                for p in d["parts"].as_array().into_iter().flatten() {
+                    println!("  {:<10} {:<22} {}", p["state"].as_str().unwrap_or(""), p["title"].as_str().unwrap_or(""), p["result"].as_str().unwrap_or(""));
+                }
+            }
+        }
+        "dispatch" if !json_flag => println!("dispatch started: {} part(s); watch it with `mb dispatch status` or the Dispatch board", data["parts"]),
+        "snapshot" if !json_flag => {
+            if let Some(list) = data["snapshots"].as_array() {
+                for s in list {
+                    println!("{:<30} {} workspace(s)  {}", s["name"].as_str().unwrap_or(""), s["workspaces"], s["saved_at"].as_str().unwrap_or(""));
+                }
+            } else if let Some(n) = data["workspacesAdded"].as_u64() {
+                println!("added {n} workspace(s)");
+            } else {
+                println!("ok");
+            }
+        }
         "restore-session" => match (data["exported"].as_str(), data["workspacesAdded"].as_u64()) {
             (Some(p), _) => println!("exported the current session to {p}"),
             (_, Some(n)) => println!("added {n} workspace(s)"),
@@ -648,13 +711,15 @@ const COMMANDS: &[&str] = &[
     "rename-tab", "focus", "identify", "send", "send-key", "notify", "list-notifications", "clear-notifications",
     "set-status", "clear-status", "list-status", "set-progress", "clear-progress", "log", "clear-log", "list-log",
     "sidebar-state", "restore-session", "reload-config", "config-path", "set-color", "move-workspace", "zoom-pane",
-    "equalize", "font-size", "palette", "list-themes", "ping", "usage", "spawn", "review", "queue", "layout",
+    "equalize", "font-size", "palette", "list-themes", "ping", "usage", "spawn", "review", "queue", "layout", "dispatch",
+    "snapshot",
 ];
 
 /// Fixed positional values the completer offers for a command.
 fn choices(cmd: &str) -> &'static [&'static str] {
     match cmd {
         "split" => &["right", "down", "left", "up"],
+        "snapshot" => &["save", "list", "open", "delete"],
         "move-workspace" => &["up", "down", "top", "bottom"],
         "font-size" => &["+1", "-1", "reset"],
         "set-color" => &[
@@ -1359,6 +1424,34 @@ fn local_timestamp() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pipe_name_is_the_documented_one() {
+        // a test build once shipped with "muxbird-test" (1.8.0)
+        if option_env!("MUXBIRD_TEST_PIPE").is_none() { assert_eq!(PIPE, r"\\.\pipe\muxbird"); }
+    }
+
+
+    #[test]
+    fn dispatch_and_snapshot_command_lines() {
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let (args, _) = build_args("dispatch", &v(&["Study", "--part", "Maths=claude:opus", "--part", "Sci=codex", "--no-code", "--chef", "claude:opus"])).ok().unwrap();
+        assert_eq!(args["parts"], json!(["Maths=claude:opus", "Sci=codex"]));
+        assert_eq!(args["code"], json!(false));
+        assert_eq!(args["chef"], json!("claude:opus"));
+        let (st, _) = build_args("dispatch", &v(&["status"])).ok().unwrap();
+        assert_eq!(st["action"], json!("status"));
+        // exactly one of --code / --no-code, 1 to 8 parts of the form title=agent
+        assert!(build_args("dispatch", &v(&["g", "--part", "a=claude"])).is_err());
+        assert!(build_args("dispatch", &v(&["g", "--part", "a=claude", "--code", "--no-code"])).is_err());
+        assert!(build_args("dispatch", &v(&["g", "--code"])).is_err());
+        assert!(build_args("dispatch", &v(&["g", "--code", "--part", "noequals"])).is_err());
+        let nine: Vec<String> = ["g", "--code"].iter().map(|s| s.to_string()).chain((0..9).flat_map(|i| ["--part".to_string(), format!("p{i}=claude")])).collect();
+        assert!(build_args("dispatch", &nine).is_err());
+        assert!(build_args("snapshot", &v(&["list"])).is_ok());
+        assert!(build_args("snapshot", &v(&["open"])).is_err());
+        assert!(build_args("snapshot", &v(&["wipe", "x"])).is_err());
+    }
 
     const EXE: &str = r"C:\apps\mb\mb.exe";
 

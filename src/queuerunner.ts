@@ -5,6 +5,7 @@ import { workspaces, locateSurface, notify, refreshSurface } from "./workspaces"
 import { cleanPrompt, newQueue, step, pendingCount, type Queue } from "./queue";
 import { showNotice, hideNotice } from "./hooksnotice";
 import { logError } from "./log";
+import { record } from "./activity";
 
 export const terminals = () => workspaces.flatMap((ws) => allSurfaces(ws.root)).filter((s): s is TerminalSurface => s.kind === "terminal");
 
@@ -33,7 +34,7 @@ export function addPrompt(s: TerminalSurface, text: string) {
 }
 
 /** Paste as the user would, then Enter (the queue's "send"). */
-async function send(s: TerminalSurface, text: string) {
+export async function send(s: TerminalSurface, text: string) {
   if (!s.handle) throw new Error("the terminal is gone");
   const term = s.handle.term;
   // without bracketed paste every line break would press Enter on its own
@@ -56,6 +57,7 @@ function tick() {
     if (r.late) showNotice(`A scheduled queue started late (${loc?.ws.name ?? ""}).`, [["OK", hideNotice]]);
     if (r.send) {
       const item = r.send;
+      record("queue-sent", s.id);
       send(s, item.text).catch((e) => {
         logError("queue send", e, "warn");
         item.status = "failed";

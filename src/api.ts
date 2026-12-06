@@ -12,6 +12,8 @@ import { listen } from "@tauri-apps/api/event";
 import { isAgentKind } from "./agents";
 import { sumUsage } from "./usage";
 import { openReview, spawnAgents } from "./spawn";
+import { dispatchStatus, specFromCli, startDispatch } from "./dispatch";
+import { deleteSnapshot, openSnapshot, saveSnapshot, snapshotList } from "./snapshots";
 import { cfg } from "./configmodel";
 import { activeSurface, allPanes, allSurfaces, chatName, type Pane, type Surface } from "./panes";
 import {
@@ -289,6 +291,44 @@ async function dispatch(req: Req): Promise<unknown> {
       const str = (k: string) => (typeof a[k] === "string" ? (a[k] as string) : null);
       const cwd = str("cwd") ?? (caller(req)?.surface.cwd || "");
       return spawnAgents({ cwd, n: Number(a.n), agent: str("agent") ?? "", prompt: str("prompt") ?? "", base: str("base"), name: str("name") });
+    }
+    case "dispatch": {
+      const a = req.args as Record<string, unknown>;
+      if (a.action === "status") return { dispatches: dispatchStatus() };
+      const parts = Array.isArray(a.parts) ? a.parts.filter((x): x is string => typeof x === "string") : [];
+      const spec = specFromCli(String(a.goal ?? ""), parts, typeof a.code === "boolean" ? a.code : null, typeof a.chef === "string" ? a.chef : null,
+        typeof a.layout === "string" ? a.layout : null, typeof a.cwd === "string" ? a.cwd : caller(req)?.surface.cwd || "");
+      return { id: await startDispatch(spec), parts: spec.parts.length };
+    }
+    case "snapshot": {
+      const a = req.args as Record<string, unknown>;
+      const name = typeof a.name === "string" ? a.name : "";
+      switch (a.action) {
+        case "list": return { snapshots: await snapshotList() };
+        case "save": await saveSnapshot(name); return {};
+        case "open": return { workspacesAdded: await openSnapshot(name, a.replace === true) };
+        case "delete": await deleteSnapshot(name); return {};
+        default: throw new Error("snapshot needs save, list, open or delete");
+      }
+    }
+    case "dispatch": {
+      const a = req.args as Record<string, unknown>;
+      if (a.action === "status") return { dispatches: dispatchStatus() };
+      const parts = Array.isArray(a.parts) ? a.parts.filter((x): x is string => typeof x === "string") : [];
+      const spec = specFromCli(String(a.goal ?? ""), parts, typeof a.code === "boolean" ? a.code : null, typeof a.chef === "string" ? a.chef : null,
+        typeof a.layout === "string" ? a.layout : null, typeof a.cwd === "string" ? a.cwd : caller(req)?.surface.cwd || "");
+      return { id: await startDispatch(spec), parts: spec.parts.length };
+    }
+    case "snapshot": {
+      const a = req.args as Record<string, unknown>;
+      const name = typeof a.name === "string" ? a.name : "";
+      switch (a.action) {
+        case "list": return { snapshots: await snapshotList() };
+        case "save": await saveSnapshot(name); return {};
+        case "open": return { workspacesAdded: await openSnapshot(name, a.replace === true) };
+        case "delete": await deleteSnapshot(name); return {};
+        default: throw new Error("snapshot needs save, list, open or delete");
+      }
     }
     case "review": {
       const a = req.args as Record<string, unknown>;

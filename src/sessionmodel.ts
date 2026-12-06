@@ -22,6 +22,8 @@ export type SnapshotJson = {
   activeWorkspace: number;
   sidebar?: "full" | "rail" | "hidden";
   workspaces: WorkspaceJson[];
+  dispatches?: unknown; // the Dispatch board (validated by dispatchmodel.planDispatches when attached)
+  machine?: string; // snapshots: the PC that saved it (snapshots.ts)
 };
 
 // --- live state → snapshot -------------------------------------------------------------------------------
@@ -94,7 +96,7 @@ export function planSnapshot(text: string): SnapshotJson {
     const color = normalizeColor(w.color ?? null) ?? null; // unknown values are dropped
     return { name: str(w.name).trim() || `Workspace ${i + 1}`, activePaneIndex: clampIndex(w.activePaneIndex, countPanes(layout)), layout, color, ...(typeof w.chatsOpen === "boolean" ? { chatsOpen: w.chatsOpen } : {}), ...(w.recentOpen === true ? { recentOpen: true } : {}) };
   });
-  return { schemaVersion: SCHEMA_VERSION, savedAt: str(x.savedAt), activeWorkspace: clampIndex(x.activeWorkspace, workspaces.length), ...(x.sidebar === "rail" || x.sidebar === "hidden" ? { sidebar: x.sidebar } : {}), workspaces };
+  return { schemaVersion: SCHEMA_VERSION, savedAt: str(x.savedAt), activeWorkspace: clampIndex(x.activeWorkspace, workspaces.length), ...(x.sidebar === "rail" || x.sidebar === "hidden" ? { sidebar: x.sidebar } : {}), ...(Array.isArray(x.dispatches) ? { dispatches: x.dispatches } : {}), workspaces };
 }
 
 /** Serialized scrollback ends by moving the cursor back to where it was (mid-screen while a TUI like Claude was

@@ -1,4 +1,5 @@
 import { playAttention } from "./sound";
+import { record } from "./activity";
 import { invoke } from "@tauri-apps/api/core";
 import { sendNotification } from "@tauri-apps/plugin-notification";
 import { createTerminal } from "./terminal";
@@ -579,6 +580,7 @@ export function closeSurface(surfaceId: string, remember = true) {
   if (!loc) return;
   const { ws, pane, surface } = loc;
   const cwd = surface.cwd;
+  if (surface.kind === "terminal" && surface.agent) record("closed", surface.id);
   disposeSurface(surface);
   const index = detachSurface(pane, surface.id);
   if (remember) {
@@ -975,6 +977,10 @@ async function resumeAgent(s: Surface, agent: SavedAgent | null, trusted: boolea
   if (trusted) s.agent = { kind: agent.kind, state: "idle", since: Date.now(), source: "process", sessionId: agent.sessionId, cwd: agent.cwd };
 }
 
+let agentDoneHook: ((id: string, a: { state: string; since: number; source: string }) => void) | null = null;
+/** The Dispatch watcher polls once a second; this tells it about every "done" so a short one is not missed. */
+export const setAgentDoneHook = (fn: typeof agentDoneHook) => { agentDoneHook = fn; };
+
 /** One event for a terminal's agent (agents.ts decides the new state); redraws only when something changed. */
 export function applyAgent(s: Surface, e: AgentEvent) {
   if (s.kind !== "terminal") return;
@@ -983,7 +989,12 @@ export function applyAgent(s: Surface, e: AgentEvent) {
   const next = nextAgent(s.agent, e, Date.now());
   if (next === s.agent) return;
   const startedWaiting = next?.state === "waiting" && s.agent?.state !== "waiting";
+  // activity log: an agent appeared, changed state or went away (Muxbird's own records only)
+  if (next && (!s.agent || s.agent.kind !== next.kind)) record("started", s.id);
+  else if (next && s.agent && next.state !== s.agent.state && next.state !== "idle") record(next.state, s.id, next.state === "waiting" ? s.lastNotif?.body : undefined);
+  else if (!next && s.agent) record("closed", s.id);
   s.agent = next;
+  if (next?.state === "done") agentDoneHook?.(s.id, { state: next.state, since: next.since, source: next.source });
   if (startedWaiting) {
     playAttention();
     const ws = locateSurface(s.id)?.ws;

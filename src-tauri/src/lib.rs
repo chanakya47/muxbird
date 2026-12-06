@@ -16,6 +16,7 @@ mod phone;
 mod paths;
 mod usage;
 mod spawn;
+mod records;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Emitter, Manager};
@@ -328,6 +329,20 @@ pub fn run() {
             history::usage_history,
             ports::pty_agents,
             ports::chat_names,
+            history::chat_titles,
+            records::snapshot_save,
+            records::snapshot_list,
+            records::snapshot_read,
+            records::snapshot_delete,
+            records::snapshot_rename,
+            records::activity_append,
+            records::activity_read,
+            records::activity_days,
+            records::dispatch_files,
+            records::dispatch_slug,
+            records::dispatch_result,
+            records::dispatch_plan,
+            records::dispatch_plan_cancel,
         ])
         .on_window_event(|window, event| {
             // closing the window: let the frontend save the session first (it calls app_quit), 2s at most

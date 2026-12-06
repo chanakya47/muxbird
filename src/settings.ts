@@ -17,6 +17,7 @@ import qrcode from "qrcode-generator";
 import { newTopic } from "./phone";
 import { sendPhone } from "./phonealerts";
 import { renderSnippetSettings, renderTemplateSettings } from "./templateui";
+import { renderSnapshots } from "./snapshots";
 
 type Field = { path: string; label: string; kind?: "folder" | "shell" | "list" | "nullable" | "bool" };
 type Section = { title: string; fields?: Field[]; custom?: (el: HTMLElement) => void | Promise<void> };
@@ -31,6 +32,7 @@ const SECTIONS: Section[] = [
     { path: "app.startMinimized", label: "Start minimized" },
     { path: "app.globalHotkey", label: "Show/hide hotkey from any app (empty = off)", kind: "nullable" },
     { path: "app.autoResumeAgents", label: "Resume coding agents after a restart" },
+    { path: "agents.activityDays", label: "Days of agent activity history kept on this PC (Ctrl+Alt+Shift+Y)" },
     { path: "app.confirmQuitWithRunning", label: "Ask before quitting while an agent works or a command runs" },
     { path: "app.checkForUpdates", label: "Check for updates when Muxbird starts (asks GitHub; nothing installs without a click)" },
   ], custom: renderCompat },
@@ -55,7 +57,13 @@ const SECTIONS: Section[] = [
     { path: "sidebar.showLog", label: "Sidebar: log line" },
     { path: "sidebar.chatTree", label: "Sidebar: list of chats under each workspace" },
     { path: "sidebar.showUsage", label: "Sidebar: agents' token usage and estimated cost" },
-  ] },
+  ], custom: (el) => {
+    const tip = document.createElement("div");
+    tip.className = "set-dim";
+    tip.textContent = "Tip: with the Light theme, also switch your agent's own theme (Claude Code: /theme). Muxbird lifts low-contrast text on light backgrounds, but the agent's own light theme looks best.";
+    el.append(tip);
+  } },
+  { title: "Snapshots", custom: renderSnapshots },
   { title: "Notifications", fields: [
     { path: "notifications.toast", label: "Windows notifications (toasts)" },
     { path: "notifications.suppressWhenAppFocused", label: "No toasts while Muxbird is the active window" },

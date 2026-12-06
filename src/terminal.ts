@@ -7,6 +7,7 @@ import { SearchAddon } from "@xterm/addon-search";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { invoke, Channel } from "@tauri-apps/api/core";
 import { fire } from "./log";
+import { luminance } from "./apptheme";
 import { loadShells, resolveShell } from "./shells";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
@@ -30,6 +31,8 @@ export function terminalOptions() {
   return {
     fontFamily: withSymbolFallback(t.fontFamily), fontSize: currentFontSize(), lineHeight: t.lineHeight, scrollback: t.scrollback,
     cursorBlink: t.cursorBlink, cursorStyle: t.cursorStyle, theme,
+    // light backgrounds: agent TUIs (Claude Code, Codex) draw pale text for dark screens; xterm lifts it to 4.5:1
+    minimumContrastRatio: luminance(t.colors.background) > 0.4 ? 4.5 : 1,
     letterSpacing: cellSpacingFix(charWidth(withSymbolFallback(t.fontFamily), currentFontSize()), devicePixelRatio),
   };
 }

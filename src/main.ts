@@ -24,6 +24,10 @@ import { openQueue } from "./queuepanel";
 import { announcePaused, onQueueChange, queueBadge, startQueueRunner } from "./queuerunner";
 import { openWorkspaceChats } from "./palette";
 import { markDirty, restoreAtStartup, startSessionSaving } from "./session";
+import { onDispatchChange, startDispatchWatcher } from "./dispatch";
+import { listDays, setActivityResolver } from "./activity";
+import { chatName } from "./panes";
+import { total } from "./usage";
 import { startBrowserEvents, scheduleSync } from "./browser";
 import { applyBindings, eventKey, handleKey, isAppKey, runAction } from "./actions";
 import { cfg } from "./configmodel";
@@ -70,6 +74,14 @@ window.addEventListener("keydown", (e) => {
 listen<{ id: string }>("pty-exit", ({ payload }) => closeSurfaceByPty(payload.id));
 startBrowserEvents((k) => handleKey(k, true)); // keys pressed inside a web page arrive here (AcceleratorKeyPressed)
 
+// the activity log names the workspace, chat and agent of a tab (and the tokens its chat has used so far)
+setActivityResolver((id) => {
+  const loc = locateSurface(id);
+  if (!loc) return null;
+  const s = loc.surface;
+  const tokens = s.kind === "terminal" && s.usage ? Object.values(s.usage.byModel).reduce((n, t) => n + total(t), 0) : 0;
+  return { ws: loc.ws.name, chat: chatName(s) ?? "", agent: s.kind === "terminal" ? (s.agent?.kind ?? "") : "", tokens };
+});
 startApi();
 startCloseHandling();
 // settings first (fonts, shell, shortcuts), then the saved session instead of the default "Workspace 1"
@@ -85,6 +97,9 @@ loadConfig().then(() => {
   startSessionSaving();
   announcePaused();
   startQueueRunner();
+  startDispatchWatcher();
+  onDispatchChange(markDirty);
+  void listDays(cfg().agents.activityDays); // also deletes days older than the setting
   await checkClaudeHooks(); // read-only: offers a Fix if the hooks call another exe
   maybeWelcome(firstRun); // a brand-new user: the welcome screen, once
   // opt-in only (app.checkForUpdates, default off): a quiet check a few seconds after startup

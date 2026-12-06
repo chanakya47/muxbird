@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-dispatch-result"
+description = "Enables the dispatch_result command without any pre-configured scope."
+commands.allow = ["dispatch_result"]
+
+[[permission]]
+identifier = "deny-dispatch-result"
+description = "Denies the dispatch_result command without any pre-configured scope."
+commands.deny = ["dispatch_result"]

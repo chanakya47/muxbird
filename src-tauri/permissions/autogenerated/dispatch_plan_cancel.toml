@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-dispatch-plan-cancel"
+description = "Enables the dispatch_plan_cancel command without any pre-configured scope."
+commands.allow = ["dispatch_plan_cancel"]
+
+[[permission]]
+identifier = "deny-dispatch-plan-cancel"
+description = "Denies the dispatch_plan_cancel command without any pre-configured scope."
+commands.deny = ["dispatch_plan_cancel"]

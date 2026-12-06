@@ -11,6 +11,7 @@ import { newFromTemplate } from "./templateui";
 import { newTab, splitAt, type Workspace } from "./workspaces";
 import type { Pane } from "./panes";
 import { logError } from "./log";
+import { openDispatch } from "./dispatch";
 
 const menu = createOverlay("plusmenu", "plus-menu");
 const fail = (what: string) => (e: unknown) => logError(what, e, "warn");
@@ -37,6 +38,7 @@ export async function openPlusMenu(anchor: HTMLElement, ws: Workspace, pane: Pan
       const list = await installedChats();
       show(list.map(([label, cmd]) => ({ label, run: done(() => openInNewTab(ws, cmd, undefined, undefined, pane)) })), main);
     } },
+    { label: "Dispatch…", run: done(() => openDispatch()) },
     "-",
     { label: "Split right", run: done(() => splitAt(ws, pane.id, "row")) },
     { label: "Split down", run: done(() => splitAt(ws, pane.id, "col")) },

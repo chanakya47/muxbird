@@ -8,6 +8,9 @@ const runLayout = (id: string) => { applyLayout(id).catch((e) => logError("layou
 import { toggleSidebar } from "./sidebarstate";
 import { checkForUpdates } from "./updater";
 import { openSpawnForm, reviewCurrent } from "./spawn";
+import { openDispatch, openBoard } from "./dispatch";
+import { openActivity } from "./activitypanel";
+import { wantNameFocus } from "./snapshots";
 import { invoke } from "@tauri-apps/api/core";
 import {
   workspaces, activeId, activeWorkspace, activePane, currentSurface, createWorkspace, closeWorkspace, selectIndex,
@@ -74,6 +77,11 @@ export const actions: Action[] = [
   { id: "showWelcome", title: "Show welcome", defaultKeys: [], run: () => { openWelcome(); } },
   { id: "checkUpdates", title: "Check for updates", defaultKeys: [], run: () => { checkForUpdates(true); } },
   { id: "spawnAgents", title: "Spawn agents on git worktrees…", defaultKeys: [], run: () => { openSpawnForm(); } },
+  { id: "dispatch", title: "Dispatch…", defaultKeys: ["ctrl+alt+shift+space"], run: () => { openDispatch(); } },
+  { id: "dispatchBoard", title: "Dispatch board", defaultKeys: [], run: () => openBoard() },
+  { id: "activityLog", title: "Activity", defaultKeys: ["ctrl+alt+shift+y"], run: () => { openActivity(); } },
+  { id: "saveSnapshot", title: "Save snapshot…", defaultKeys: [], run: () => { wantNameFocus(); openSettingsScreen("Snapshots"); } },
+  { id: "openSnapshot", title: "Open snapshot…", defaultKeys: [], run: () => { openSettingsScreen("Snapshots"); } },
   { id: "reviewSpawn", title: "Review spawned work (diff + merge)", defaultKeys: [], run: () => { reviewCurrent(); } },
   // dev builds only: checks the problem banner end to end
   ...(import.meta.env.DEV ? [{ id: "debugForceError", title: "Debug: force a test error", defaultKeys: [], run: () => { setTimeout(() => { throw new Error("test error from the debug action"); }); } }] : []),

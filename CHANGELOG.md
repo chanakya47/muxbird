@@ -3,6 +3,33 @@
 All notable changes to Muxbird are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.9.0] — Split a goal across agents
+
+### Added
+- **Dispatch** (Ctrl+Alt+Shift+Space, palette "Dispatch…", the "+" menu, `mb dispatch`): type a goal and its parts, choose which
+  installed agent and model does each, pick Code (one git worktree and branch per part) or No code (each part writes
+  `dispatch/<goal>/<part>.md`, never overwriting a file), and Muxbird opens a pane per part, starts the agents. Claude (with
+  Muxbird's hooks, which the dialog offers to install) gets its task pasted once it reports ready; every other agent
+  waits for your "Send task" click, because a trust or login prompt must never receive a paste. A part whose agent only
+  went quiet shows "probably done", never "done". "Suggest parts" asks a one-off Claude with no tools for a split; you edit it before
+  starting. An optional head chef agent combines the results. Starting N agents uses about N times the usage of one
+  chat; the dialog says so. Muxbird never answers an agent's questions.
+- **Dispatch board** (palette): each part's agent, state, time and result, with a jump button, a `⇶ 2/4 done` mark on the
+  workspace, and one notification when every part has ended. It survives a restart; nothing is re-sent.
+- **Snapshots**: save the whole setup under a name (palette, Settings → Snapshots, `mb snapshot`), open it next to your
+  workspaces or replace them (asks first). A snapshot from another PC only types its resume commands.
+- **Activity** (Ctrl+Alt+Shift+Y): a timeline of when each agent started, worked, waited (with its question's first line),
+  finished or closed, plus dispatch and queue events. Local only, kept 30 days (`agents.activityDays`).
+
+### Fixed
+- 1.8.0 shipped with a test name for the `mb` pipe (`muxbird-test`). It is `\\.\pipe\muxbird` again, and CI now fails if a
+  test-only name appears in source; test builds set the pipe name at build time instead.
+- A Claude chat that Claude's agents view doesn't list is now named from its `/rename` title in the transcript.
+- The Light theme is softer (off-white background, darker greys) and, on light backgrounds, low-contrast agent text is
+  lifted to a readable contrast.
+- The first-run welcome box no longer sits on top of your work: an app shortcut (new workspace, split…) closes it and runs.
+- A Dispatch part could stay "working" after its Claude had finished (the finish signal lasted a fraction of a second between two polls); it is now remembered. The head chef's FINAL.md or final branch now counts as its result.
+
 ## [1.8.0] — Move things around
 
 ### Added

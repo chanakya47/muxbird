@@ -23,8 +23,9 @@ export const THEMES: Record<ThemeId, AppTheme> = {
   },
   light: {
     id: "light", name: "Light",
-    ui: { bg: "#fafafa", sidebar: "#eeeeee", border: "#d4d4d4", text: "#1f1f1f", dim: "#595959", hover: "#e4e4e4", active: "#d3e2f7", accent: "#0b63c5", accentFg: "#ffffff", ok: "#1a7f37", warn: "#8a5a00", bad: "#c5221f", idle: "#767676" },
-    term: { background: "#ffffff", foreground: "#24292e", cursor: "#0b63c5", selection: "#b6d4f5",
+    // soft off-white, never pure #fff (1.9.0: the old Light was glaring); darker greys for UI text
+    ui: { bg: "#f1efe9", sidebar: "#e6e3db", border: "#c9c5ba", text: "#1a1a1a", dim: "#454545", hover: "#dcd9cf", active: "#cddcf0", accent: "#0b63c5", accentFg: "#ffffff", ok: "#1a7f37", warn: "#7a4f00", bad: "#c5221f", idle: "#6b6b6b" },
+    term: { background: "#f4f2ec", foreground: "#24292e", cursor: "#0b63c5", selection: "#b6d4f5",
       ansi: ["#24292e", "#c5221f", "#1a7f37", "#8a5a00", "#0b63c5", "#8250df", "#0a7480", "#6e7781", "#57606a", "#b3261e", "#16692f", "#7a4f00", "#0a58ad", "#7544cc", "#086069", "#424a53"] },
   },
   pink: {

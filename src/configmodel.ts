@@ -87,6 +87,7 @@ export const DEFAULTS = {
   agents: {
     // resume after a restart, per agent (app.autoResumeAgents switches all of them off)
     resume: { claude: true, codex: true, gemini: true, qwen: true, aider: true, copilot: true, cursor: true, goose: true, opencode: true, amp: true, agy: true, hermes: true } as Record<string, boolean>,
+    activityDays: 30, // days of the activity log kept on this PC (Ctrl+Alt+Shift+Y); never sent anywhere
   },
   usage: {
     // $ per million tokens, for the "~$" estimate (see the template for sources and dates)
@@ -190,6 +191,7 @@ const RANGES: Record<string, [number, number, boolean?]> = {
   "terminal.fontSize": [6, 72],
   "terminal.lineHeight": [0.5, 3],
   "terminal.scrollback": [0, 1_000_000, true],
+  "agents.activityDays": [1, 365, true],
   "sidebar.width": [120, 800, true],
   "notifications.phone.awaySeconds": [10, 3600, true],
 };
@@ -469,6 +471,7 @@ ${ansi}
   "agents": {
     // resume after a restart, per agent (false = don't). OpenCode and Amp have no documented resume.
     "resume": { "claude": true, "codex": true, "gemini": true, "qwen": true, "aider": true, "copilot": true, "cursor": true, "goose": true, "opencode": true, "amp": true, "agy": true, "hermes": true },
+    "activityDays": 30,   // days of the agent activity log kept (local file, never sent anywhere)
   },
   "usage": {
     // $ per million tokens for the cost ESTIMATE (sidebar, Ctrl+Shift+A, mb usage). Matched by model id: exact, else

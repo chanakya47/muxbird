@@ -10,7 +10,8 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
 use tokio::sync::oneshot;
 
-const PIPE: &str = r"\\.\pipe\muxbird-test";
+// test builds set MUXBIRD_TEST_PIPE when compiling; the constant itself is never edited
+const PIPE: &str = match option_env!("MUXBIRD_TEST_PIPE") { Some(p) => p, None => r"\\.\pipe\muxbird" };
 const MAX_REQUEST: u64 = 1 << 20; // 1 MB
 const TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -130,7 +131,7 @@ fn validate(line: &str) -> Result<(Value, String, Duration), String> {
     let timeout = if cmd == "browser" {
         let ms = req["args"]["flags"]["timeout-ms"].as_str().and_then(|s| s.parse::<u64>().ok()).unwrap_or(10_000);
         Duration::from_millis(ms.clamp(30_000, 600_000) + 5_000)
-    } else if cmd == "spawn" || cmd == "usage" {
+    } else if cmd == "spawn" || cmd == "usage" || cmd == "dispatch" || cmd == "snapshot" {
         Duration::from_secs(90) // worktrees + N shells starting; usage reads session files first
     } else {
         TIMEOUT
@@ -171,6 +172,13 @@ pub fn api_reply(state: State<ApiState>, req_id: String, response: Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pipe_name_is_the_documented_one() {
+        // a test build once shipped with "muxbird-test" (1.8.0)
+        if option_env!("MUXBIRD_TEST_PIPE").is_none() { assert_eq!(PIPE, r"\\.\pipe\muxbird"); }
+    }
+
 
     #[test]
     fn garbage_requests_are_rejected_not_panicking() {

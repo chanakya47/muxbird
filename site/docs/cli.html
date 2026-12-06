@@ -57,6 +57,9 @@
   mb spawn N AGENT 'PROMPT' [--base B] [--name P]   N agents (claude|codex|gemini|qwen) on N new git worktrees
                                            of this repo, side by side in a new workspace (+ a Review tab)
   mb review [--name P]                    the Review tab (diff + merge) for this repo's spawned worktrees
+  mb dispatch GOAL --part TITLE=AGENT[:MODEL] … (--code|--no-code) [--chef AGENT[:MODEL]] [--layout NAME]
+                                           split one goal across 1-8 agents (each uses its own quota: N agents = N x the usage)
+  mb dispatch list|status [--json]         the Dispatch board: each part's state and result
   mb current-workspace [--json]
   mb new [--cwd PATH] [--name NAME]       new workspace
   mb new --template NAME                  new workspace from a saved template (runs its commands)
@@ -82,7 +85,8 @@
   mb log [--level info|progress|success|warning|error] [--source S] [--] MESSAGE
   mb clear-log [--workspace ID]
   mb list-log [--limit N] [--workspace ID] [--json]
-  mb sidebar-state [--workspace ID] [--json]</code></pre><h2 id="browser">Browser</h2><p><code>mb browser</code> drives the built-in browser; see <a href="browser.html">Browser automation</a>.</p><h2 id="session">Session</h2><pre><code>  mb restore-session                      add the previous session's workspaces (= Ctrl+Alt+Shift+O)
+  mb sidebar-state [--workspace ID] [--json]</code></pre><h2 id="browser">Browser</h2><p><code>mb browser</code> drives the built-in browser; see <a href="browser.html">Browser automation</a>.</p><h2 id="session">Session</h2><pre><code>  mb snapshot save|open|delete NAME | list [--replace]   named session snapshots (Settings &gt; Snapshots)
+  mb restore-session                      add the previous session's workspaces (= Ctrl+Alt+Shift+O)
   mb restore-session --from PATH          add workspaces from a session file (Claude resume is typed, not run)
   mb restore-session --export PATH [--force]   write the current session to a file</code></pre><h2 id="other">Other</h2><pre><code>  mb reload-config                        re-read muxbird.json and apply it (= Ctrl+Alt+Shift+,)
   mb config-path                          where muxbird.json is

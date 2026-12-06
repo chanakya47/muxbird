@@ -78,6 +78,27 @@ pub fn claude_title(head: &str, tail: &str) -> Option<String> {
     custom.or(ai).or(summary).or(first).filter(|t| !t.is_empty())
 }
 
+/// Only the user's /rename name (the last `custom-title` line), for naming an open chat Claude's agents view doesn't list.
+pub fn custom_title(head: &str, tail: &str) -> Option<String> {
+    head.lines().chain(tail.lines()).filter(|l| l.contains("custom-title")).filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter(|v| v["type"] == "custom-title").filter_map(|v| v["customTitle"].as_str().map(tidy)).filter(|t| !t.is_empty()).last()
+}
+
+/// session id -> custom title, from `<projects>/*/<id>.jsonl` (one folder per project, Claude's own layout).
+pub fn transcript_titles(projects: &Path, ids: &[String]) -> HashMap<String, String> {
+    let dirs: Vec<PathBuf> = std::fs::read_dir(projects).map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect()).unwrap_or_default();
+    ids.iter().take(50).filter(|id| crate::usage::plain_id(id)).filter_map(|id| {
+        let file = dirs.iter().map(|d| d.join(format!("{id}.jsonl"))).find(|p| p.is_file())?;
+        let (head, tail) = ends(&file, 256 * 1024).ok()?;
+        Some((id.clone(), custom_title(&head, &tail)?))
+    }).collect()
+}
+
+#[tauri::command]
+pub async fn chat_titles(ids: Vec<String>) -> HashMap<String, String> {
+    tauri::async_runtime::spawn_blocking(move || home().map(|h| transcript_titles(&h.join(".claude").join("projects"), &ids)).unwrap_or_default()).await.unwrap_or_default()
+}
+
 /// What a session file says about itself. `next`: the chat went on in that session and nothing was said here since.
 #[derive(Clone, Default)]
 struct Info {
@@ -597,6 +618,23 @@ pub async fn usage_history() -> History {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn transcript_custom_title_found_in_any_project_folder() {
+        let home = std::env::temp_dir().join(format!("mb-ct-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let dir = home.join("p-C--w-tree--wt");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("abc123.jsonl"), format!("{}\n{}\n{}\n", r#"{"type":"user","message":{"content":"hi"}}"#, r#"{"type":"custom-title","customTitle":"first"}"#, r#"{"type":"custom-title","customTitle":"cmux_build"}"#)).unwrap();
+        std::fs::write(dir.join("nope1.jsonl"), r#"{"type":"ai-title","aiTitle":"only ai"}"#).unwrap();
+        std::fs::write(dir.join("bad2.jsonl"), "{not json\n").unwrap();
+        let ids: Vec<String> = ["abc123", "nope1", "bad2", "missing", "../x"].iter().map(|s| s.to_string()).collect();
+        let got = transcript_titles(&home, &ids);
+        assert_eq!(got.get("abc123").map(String::as_str), Some("cmux_build")); // the last rename wins
+        assert_eq!(got.len(), 1); // an ai title, a corrupt file, a missing file and a path trick give nothing
+        assert!(transcript_titles(&home.join("none"), &ids).is_empty());
+        let _ = std::fs::remove_dir_all(&home);
+    }
     use super::*;
 
     fn tmp(name: &str) -> PathBuf {

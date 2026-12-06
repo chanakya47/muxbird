@@ -8,7 +8,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { homeDir } from "@tauri-apps/api/path";
 import { pickFolder } from "./folderpicker";
 import { isPermissionGranted, requestPermission } from "@tauri-apps/plugin-notification";
-import { keyLabel } from "./actions";
+import { isAppKey, keyLabel } from "./actions";
 import { ensureMainFocus, setOverlay } from "./browser";
 import { updateConfig } from "./config";
 import { cfg } from "./configmodel";
@@ -134,3 +134,10 @@ root.addEventListener("keydown", (e) => {
     closeWelcome();
   }
 });
+
+// An app shortcut (new workspace, split…) acts behind the box and moves focus away, so Esc no longer reaches it and the box
+// stays on top of work the user has started. A shortcut means they are done with the tour: close it, let the key run.
+window.addEventListener("keydown", (e) => {
+  if (root.hidden) return;
+  if (e.key === "Escape") { e.preventDefault(); closeWelcome(); } else if (isAppKey(e)) closeWelcome();
+}, true);

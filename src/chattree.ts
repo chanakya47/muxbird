@@ -61,11 +61,15 @@ export async function refreshNames() {
   try {
     const got = await invoke<{ jobs: Job[]; refs: Record<string, string> }>("chat_names");
     let any = false;
+    // 26.1 step 2: a Claude tab the agents view doesn't list is named by its transcript's /rename title
+    const unlisted = workspaces.flatMap((ws) => allSurfaces(ws.root)).filter((s) => s.kind === "terminal" && s.agent?.kind === "claude" && s.agent.sessionId && !matchJob(got.jobs, got.refs[s.id], s.agent.sessionId, s.job?.id));
+    const titles: Record<string, string> = unlisted.length ? await invoke<Record<string, string>>("chat_titles", { ids: unlisted.map((s) => s.agent!.sessionId) }).catch(() => ({})) : {};
     for (const ws of workspaces) {
       for (const s of allSurfaces(ws.root)) {
         if (s.kind !== "terminal") continue;
         const j = matchJob(got.jobs, got.refs[s.id], s.agent?.sessionId, s.job?.id);
-        const next = j ? { name: j.name, id: j.attach, session: j.id } : undefined;
+        const t = !j && s.agent?.sessionId ? titles[s.agent.sessionId] : undefined;
+        const next = j ? { name: j.name, id: j.attach, session: j.id } : t ? { name: t, id: "", session: s.agent!.sessionId! } : undefined;
         if (JSON.stringify(next) === JSON.stringify(s.job)) continue;
         s.job = next;
         any = true;
