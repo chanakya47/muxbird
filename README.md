@@ -119,8 +119,8 @@ Generated from the action registry (`src/actions.ts`); all of them are also in t
 | About Muxbird | palette only |
 | Close workspace | `Ctrl+Alt+Shift+W` |
 | Rename workspace | `Ctrl+Alt+Shift+R` |
-| Next workspace | `Ctrl+Tab` |
-| Previous workspace | `Ctrl+Shift+Tab` |
+| Next workspace | `Ctrl+PageDown` |
+| Previous workspace | `Ctrl+PageUp` |
 | Go to workspace 1 | `Ctrl+1` |
 | Go to workspace 2 | `Ctrl+2` |
 | Go to workspace 3 | `Ctrl+3` |

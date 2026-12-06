@@ -1,5 +1,11 @@
-// The one list of app actions. Shortcuts in the main UI, in terminals (xterm's key handler), and in web pages
+﻿// The one list of app actions. Shortcuts in the main UI, in terminals (xterm's key handler), and in web pages
 // (Rust AcceleratorKeyPressed → browser-shortcut) all resolve through here.
+import { pickTheme } from "./themepick";
+import { stepSwitcher } from "./switcher";
+import { logError } from "./log";
+import { applyLayout } from "./layouts";
+const runLayout = (id: string) => { applyLayout(id).catch((e) => logError("layout", e, "warn")); };
+import { toggleSidebar } from "./sidebarstate";
 import { checkForUpdates } from "./updater";
 import { openSpawnForm, reviewCurrent } from "./spawn";
 import { invoke } from "@tauri-apps/api/core";
@@ -29,7 +35,6 @@ import { toggleNavigator } from "./navigator";
 import { openSettingsScreen } from "./settings";
 import { openWelcome } from "./welcome";
 import { currentFontSize, setFontSize } from "./terminal";
-import { scheduleSync } from "./browser";
 import { openPalette } from "./palette";
 import { openFind, findStep } from "./find";
 import {
@@ -62,7 +67,7 @@ const DIRS = [["Left", "left"], ["Right", "right"], ["Up", "up"], ["Down", "down
 export const actions: Action[] = [
   // workspaces
   { id: "newWorkspace", title: "New workspace", defaultKeys: ["ctrl+shift+n"], run: () => createWorkspace() },
-  { id: "openFolder", title: "Open folder…", defaultKeys: ["ctrl+shift+o"], run: openFolder },
+  { id: "openFolder", title: "Open folder…", defaultKeys: ["ctrl+shift+o"], run: () => { openFolder(); } },
   { id: "quit", title: "Quit Muxbird", defaultKeys: ["ctrl+alt+shift+q"], run: () => fire("app_request_quit") },
   { id: "openLogFolder", title: "Open log folder", defaultKeys: [], run: () => fire("log_open") },
   { id: "about", title: "About Muxbird", defaultKeys: [], run: () => { openAbout(); } },
@@ -73,19 +78,28 @@ export const actions: Action[] = [
   // dev builds only: checks the problem banner end to end
   ...(import.meta.env.DEV ? [{ id: "debugForceError", title: "Debug: force a test error", defaultKeys: [], run: () => { setTimeout(() => { throw new Error("test error from the debug action"); }); } }] : []),
   { id: "closeWorkspace", title: "Close workspace", defaultKeys: ["ctrl+alt+shift+w"], run: () => { if (activeId) closeWorkspace(activeId); } },
-  { id: "renameWorkspace", title: "Rename workspace", defaultKeys: ["ctrl+alt+shift+r"], run: renameActiveWorkspace },
-  { id: "nextWorkspace", title: "Next workspace", defaultKeys: ["ctrl+tab"], run: () => selectRelative(1) },
-  { id: "previousWorkspace", title: "Previous workspace", defaultKeys: ["ctrl+shift+tab"], run: () => selectRelative(-1) },
+  { id: "renameWorkspace", title: "Rename workspace", defaultKeys: ["ctrl+alt+shift+r"], run: () => { renameActiveWorkspace(); } },
+  { id: "nextWorkspace", title: "Next workspace", defaultKeys: ["ctrl+pagedown"], run: () => selectRelative(1) },
+  { id: "previousWorkspace", title: "Previous workspace", defaultKeys: ["ctrl+pageup"], run: () => selectRelative(-1) },
+  { id: "switchTab", title: "Switch tab (recent tabs; hold Ctrl, release to jump)", defaultKeys: ["ctrl+tab"], run: () => stepSwitcher(1) },
+  { id: "switchTabBack", title: "Switch tab, backwards", defaultKeys: ["ctrl+shift+tab"], run: () => stepSwitcher(-1) },
   ...range(8).map((n): Action => ({ id: `selectWorkspace${n}`, title: `Go to workspace ${n}`, defaultKeys: [`ctrl+${n}`], run: () => selectIndex(n - 1) })),
   { id: "selectLastWorkspace", title: "Go to last workspace", defaultKeys: ["ctrl+9"], run: () => selectIndex(workspaces.length - 1) },
   // panes
+  { id: "layout.side-by-side", title: "Layout: 2 side by side", defaultKeys: [], run: () => runLayout("side-by-side") },
+  { id: "layout.stacked", title: "Layout: 2 stacked", defaultKeys: [], run: () => runLayout("stacked") },
+  { id: "layout.one-two", title: "Layout: 1 + 2", defaultKeys: [], run: () => runLayout("one-two") },
+  { id: "layout.two-one", title: "Layout: 2 + 1", defaultKeys: [], run: () => runLayout("two-one") },
+  { id: "layout.grid", title: "Layout: 2 × 2 grid", defaultKeys: [], run: () => runLayout("grid") },
+  { id: "layout.columns", title: "Layout: 3 columns", defaultKeys: [], run: () => runLayout("columns") },
+  { id: "changeTheme", title: "Change theme…", defaultKeys: [], run: () => pickTheme() },
   { id: "splitRight", title: "Split right", defaultKeys: ["ctrl+shift+d"], run: () => splitActive("row") },
   { id: "splitDown", title: "Split down", defaultKeys: ["ctrl+shift+e"], run: () => splitActive("col") },
   ...DIRS.map(([d, k]): Action => ({ id: `focusPane${d}`, title: `Focus pane ${k}`, defaultKeys: [`ctrl+alt+${k}`], run: () => focusDirection(`Arrow${d}`) })),
   // tabs (surfaces)
-  { id: "newSurface", title: "New tab", defaultKeys: ["ctrl+shift+t"], run: newTabInActivePane },
-  { id: "closeSurface", title: "Close tab", defaultKeys: ["ctrl+shift+w"], run: closeCurrentSurface },
-  { id: "reopenClosedTab", title: "Reopen closed tab", defaultKeys: ["ctrl+alt+shift+t"], run: reopenClosedTab },
+  { id: "newSurface", title: "New tab", defaultKeys: ["ctrl+shift+t"], run: () => { newTabInActivePane(); } },
+  { id: "closeSurface", title: "Close tab", defaultKeys: ["ctrl+shift+w"], run: () => { closeCurrentSurface(); } },
+  { id: "reopenClosedTab", title: "Reopen closed tab", defaultKeys: ["ctrl+alt+shift+t"], run: () => { reopenClosedTab(); } },
   { id: "nextTab", title: "Next tab", defaultKeys: ["ctrl+alt+shift+]"], run: () => cycleTab(1) },
   { id: "previousTab", title: "Previous tab", defaultKeys: ["ctrl+alt+shift+["], run: () => cycleTab(-1) },
   ...range(8).map((n): Action => ({ id: `selectTab${n}`, title: `Go to tab ${n}`, defaultKeys: [`alt+${n}`], run: () => selectTabIndex(n - 1) })),
@@ -99,25 +113,25 @@ export const actions: Action[] = [
   { id: "nextChat", title: "Next chat in this workspace", defaultKeys: ["alt+shift+down"], run: () => stepOpenChat(1) },
   { id: "expandChats", title: "Show this workspace's chats", defaultKeys: ["alt+shift+right"], run: () => { const ws = activeWorkspace(); if (ws) toggleTree(ws, true); } },
   { id: "collapseChats", title: "Hide this workspace's chats", defaultKeys: ["alt+shift+left"], run: () => { const ws = activeWorkspace(); if (ws) toggleTree(ws, false); } },
-  { id: "showHiddenChats", title: "Show hidden chats", defaultKeys: [], run: showHiddenChats },
+  { id: "showHiddenChats", title: "Show hidden chats", defaultKeys: [], run: () => { showHiddenChats(); } },
   { id: "previousChat", title: "Previous chat in this workspace", defaultKeys: ["alt+shift+up"], run: () => stepOpenChat(-1) },
-  { id: "jumpToUnread", title: "Jump to an agent that needs you / latest unread", defaultKeys: ["ctrl+shift+u"], run: jumpToUnread },
+  { id: "jumpToUnread", title: "Jump to an agent that needs you / latest unread", defaultKeys: ["ctrl+shift+u"], run: () => { jumpToUnread(); } },
   { id: "agentNavigator", title: "Agents: who needs you", defaultKeys: ["ctrl+shift+a"], run: () => { toggleNavigator(); } },
-  { id: "toggleNotifications", title: "Show notifications", defaultKeys: ["ctrl+shift+i"], run: togglePanel },
-  { id: "toggleUnread", title: "Toggle unread on this tab", defaultKeys: ["ctrl+alt+shift+u"], run: toggleUnreadCurrent },
-  { id: "jumpToLastPrompted", title: "Jump to the last prompted tab", defaultKeys: ["ctrl+alt+shift+b"], run: jumpToLastPrompted },
+  { id: "toggleNotifications", title: "Show notifications", defaultKeys: ["ctrl+shift+i"], run: () => { togglePanel(); } },
+  { id: "toggleUnread", title: "Toggle unread on this tab", defaultKeys: ["ctrl+alt+shift+u"], run: () => { toggleUnreadCurrent(); } },
+  { id: "jumpToLastPrompted", title: "Jump to the last prompted tab", defaultKeys: ["ctrl+alt+shift+b"], run: () => { jumpToLastPrompted(); } },
   { id: "chatQueue", title: "Queue for this chat", defaultKeys: ["ctrl+alt+shift+j"], run: () => { openQueue(); } },
-  { id: "insertSnippet", title: "Insert snippet…", defaultKeys: ["ctrl+alt+shift+s"], run: pickSnippet },
-  { id: "saveTemplate", title: "Save workspace as template", defaultKeys: [], run: saveAsTemplate },
-  { id: "newFromTemplate", title: "New workspace from template", defaultKeys: [], run: pickTemplate },
-  { id: "shortcutSheet", title: "Keyboard shortcuts", defaultKeys: ["ctrl+shift+/"], run: openShortcutSheet },
-  { id: "stopAllAgents", title: "Stop all agents (Ctrl+C)", defaultKeys: [], run: stopAllAgents },
+  { id: "insertSnippet", title: "Insert snippet…", defaultKeys: ["ctrl+alt+shift+s"], run: () => { pickSnippet(); } },
+  { id: "saveTemplate", title: "Save workspace as template", defaultKeys: [], run: () => { saveAsTemplate(); } },
+  { id: "newFromTemplate", title: "New workspace from template", defaultKeys: [], run: () => { pickTemplate(); } },
+  { id: "shortcutSheet", title: "Keyboard shortcuts", defaultKeys: ["ctrl+shift+/"], run: () => { openShortcutSheet(); } },
+  { id: "stopAllAgents", title: "Stop all agents (Ctrl+C)", defaultKeys: [], run: () => { stopAllAgents(); } },
   { id: "usageDashboard", title: "Usage dashboard", defaultKeys: ["ctrl+alt+shift+m"], run: () => { openDashboard(); } },
   // terminal and pane commands
   { id: "fontBigger", title: "Bigger font (all terminals)", defaultKeys: ["ctrl+shift+="], when: "terminal", run: () => font(currentFontSize() + 1) },
   { id: "fontSmaller", title: "Smaller font (all terminals)", defaultKeys: ["ctrl+shift+-"], when: "terminal", run: () => font(currentFontSize() - 1) },
   { id: "fontReset", title: "Reset font size", defaultKeys: ["ctrl+shift+0"], when: "terminal", run: () => font(null) },
-  { id: "clearScreen", title: "Clear screen (keep scrollback)", defaultKeys: ["ctrl+shift+k"], when: "terminal", run: clearScreen },
+  { id: "clearScreen", title: "Clear screen (keep scrollback)", defaultKeys: ["ctrl+shift+k"], when: "terminal", run: () => { clearScreen(); } },
   { id: "zoomPane", title: "Zoom pane (toggle)", defaultKeys: ["ctrl+alt+shift+enter"], run: () => toggleZoom() },
   { id: "equalizeSplits", title: "Equalize splits", defaultKeys: ["ctrl+alt+shift+="], run: () => equalizeWorkspace() },
   ...([["Left", "h"], ["Right", "l"], ["Up", "k"], ["Down", "j"]] as const).map(([d, k]): Action => ({
@@ -125,12 +139,12 @@ export const actions: Action[] = [
     run: () => resizeActive(d.toLowerCase() as "left" | "right" | "up" | "down"),
   })),
   ...range(9).map((n): Action => ({ id: `focusPane${n}`, title: `Focus pane ${n}`, defaultKeys: [`ctrl+alt+${n}`], run: () => focusPaneIndex(n - 1) })),
-  { id: "toggleSidebar", title: "Toggle sidebar", defaultKeys: ["ctrl+shift+b"], run: toggleSidebar },
+  { id: "toggleSidebar", title: "Toggle sidebar", defaultKeys: ["ctrl+shift+b"], run: () => { toggleSidebarAction(); } },
   { id: "moveWorkspaceUp", title: "Move workspace up", defaultKeys: ["ctrl+alt+shift+pageup"], run: () => { if (activeId) moveWorkspace(activeId, "up"); } },
   { id: "moveWorkspaceDown", title: "Move workspace down", defaultKeys: ["ctrl+alt+shift+pagedown"], run: () => { if (activeId) moveWorkspace(activeId, "down"); } },
-  { id: "readOldestUnread", title: "Mark oldest unread read, jump to the next", defaultKeys: ["ctrl+alt+u"], run: readOldestJumpNext },
+  { id: "readOldestUnread", title: "Mark oldest unread read, jump to the next", defaultKeys: ["ctrl+alt+u"], run: () => { readOldestJumpNext(); } },
   // find in terminal (in a browser, the page's own Ctrl+F)
-  { id: "find", title: "Find in terminal", defaultKeys: ["ctrl+shift+f"], when: "terminal", run: openFind },
+  { id: "find", title: "Find in terminal", defaultKeys: ["ctrl+shift+f"], when: "terminal", run: () => { openFind(); } },
   { id: "findNext", title: "Find next", defaultKeys: ["ctrl+shift+g"], when: "terminal", run: () => findStep(1) },
   { id: "findPrevious", title: "Find previous", defaultKeys: ["ctrl+alt+shift+g"], when: "terminal", run: () => findStep(-1) },
   // palette
@@ -177,11 +191,8 @@ function clearScreen() {
   if (s?.kind === "terminal") s.handle?.clearScreen();
 }
 
-/** Ctrl+Shift+B: hides/shows the sidebar for this run (sidebar.visible in the config is the start state). */
-function toggleSidebar() {
-  document.body.classList.toggle("sidebar-hidden");
-  scheduleSync(); // terminals refit through their ResizeObservers; browser webviews move
-}
+/** Ctrl+Shift+B: full sidebar ⇄ the rail (or hidden: sidebar.collapsed). sidebar.visible in the config is the start state. */
+function toggleSidebarAction() { toggleSidebar(); }
 
 // --- bindings ----------------------------------------------------------------------------------------------
 

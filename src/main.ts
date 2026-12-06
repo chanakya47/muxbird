@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { noteCurrent } from "./switcher";
 import { checkForUpdates } from "./updater";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -42,6 +43,7 @@ initPanel(main);
 let shownTitle = "";
 setOnChange(() => {
   renderSidebar();
+  noteCurrent();
   const ws = activeWorkspace();
   const title = windowTitle(ws?.name, ws && currentSurface(ws));
   if (title !== shownTitle) {

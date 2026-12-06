@@ -32,6 +32,7 @@ export type TerminalSurface = SurfaceBase & {
   handle: TermHandle; // undefined while the shell is starting
   queue?: import("./queue").Queue; // prompts waiting for this chat (queue.ts)
   typedAt?: number; // the user's last keystroke here
+  job?: { name: string; id: string; session: string }; // its chat in Claude's agents view (chatnames.ts)
 };
 
 /** One browser tab: a native WebView2 laid over `view`. */
@@ -106,6 +107,15 @@ export function splitPane(root: Node, paneId: string, dir: Split["dir"], newPane
   return a === root.a && b === root.b ? root : { ...root, a, b };
 }
 
+/** A split of the whole tree and `newPane` at its edge (a drop on the workspace's outer edge). The new pane gets 30 %. */
+export function splitRoot(root: Node, dir: Split["dir"], newPane: Pane, first = false): Node {
+  const [a, b] = first ? [newPane, root] : [root, newPane];
+  return { kind: "split", id: crypto.randomUUID(), dir, ratio: first ? 0.3 : 0.7, a, b, el: null };
+}
+
+/** tabs.alwaysShow: every pane has its tab bar (the height is counted in the minimum sizes). */
+export const tabsAlways = { on: true };
+
 export const PANE_MIN = { row: 80, col: 40 }; // px; also in styles.css (.pane min-width/min-height)
 export const TABBAR = 28; // px, shown when a pane has 2+ surfaces
 export const DIVIDER = 4; // px
@@ -132,7 +142,7 @@ export function nearestSplit(root: Node, paneId: string, dir: Split["dir"]): Spl
 
 /** Smallest size (px) a subtree can take along an axis (row = width, col = height). */
 export function minSize(node: Node, axis: Split["dir"]): number {
-  if (node.kind === "pane") return PANE_MIN[axis] + (axis === "col" && node.surfaces.length > 1 ? TABBAR : 0);
+  if (node.kind === "pane") return PANE_MIN[axis] + (axis === "col" && (tabsAlways.on || node.surfaces.length > 1) ? TABBAR : 0);
   const a = minSize(node.a, axis), b = minSize(node.b, axis);
   return node.dir === axis ? a + DIVIDER + b : Math.max(a, b);
 }
@@ -194,8 +204,9 @@ export function moveSurface(from: Pane, to: Pane, surfaceId: string, index: numb
 const CLAUDE_GLYPH = /^[\u2733\u273B\u2736\u273D\u2722\u00B7\u25D0-\u25D3\u2800-\u28FF*]\s+/;
 
 /** The Claude chat name shown in this terminal, or null (not Claude, or no name yet). */
-export function chatName(s: { kind?: Surface["kind"]; title: string }): string | null {
+export function chatName(s: { kind?: Surface["kind"]; title: string; job?: { name: string } }): string | null {
   if (s.kind === "browser") return null;
+  if (s.job?.name) return s.job.name.slice(0, 60); // Claude's own name for the chat beats its terminal title
   const m = CLAUDE_GLYPH.exec(s.title);
   const name = m ? s.title.slice(m[0].length).trim() : "";
   return name && name !== "Claude Code" ? name.slice(0, 60) : null;
@@ -208,8 +219,9 @@ export function windowTitle(wsName: string | undefined, s: Parameters<typeof tab
 }
 
 /** Tab label: the user's name, else the title, else (terminal) the last folder name / (browser) the host. */
-export function tabLabel(s: { kind?: Surface["kind"]; name: string | null; title: string; cwd: string; url?: string }): string {
+export function tabLabel(s: { kind?: Surface["kind"]; name: string | null; title: string; cwd: string; url?: string; job?: { name: string } }): string {
   if (s.name) return s.name;
+  if (s.job?.name) return s.job.name;
   if (s.title) return s.title;
   if (s.kind === "diff") return "Review";
   if (s.kind === "browser") {

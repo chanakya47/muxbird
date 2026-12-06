@@ -26,6 +26,17 @@ export function resumeCommand(chat: { id: string; kind: AgentKind | string; atta
   return chat.kind === "codex" ? `codex resume ${chat.id}` : null;
 }
 
+export type Job = { id: string; attach: string; name: string; cwd: string; state: string };
+
+/** The agents-view chat an open tab is on: its `claude` command line names it (attach id, session id or chat name),
+ *  else the session id its hooks reported; else (kept) the one it already had, while that chat still exists. */
+export function matchJob(jobs: Job[], ref: string | undefined, session: string | undefined, kept: string | undefined): Job | undefined {
+  const by = (f: (j: Job) => boolean) => jobs.find(f);
+  return (ref ? by((j) => j.attach === ref || j.id === ref) ?? by((j) => j.name === ref) : undefined)
+    ?? (session ? by((j) => j.id === session) : undefined)
+    ?? (kept ? by((j) => j.attach === kept) : undefined);
+}
+
 /** Claude's job state → the sidebar's dot. */
 export const jobDot = (state: string | undefined) =>
   !state ? "state-none" : state === "working" || state === "done" ? `state-${state}` : /block|wait|need|fail/.test(state) ? "state-waiting" : "state-none";

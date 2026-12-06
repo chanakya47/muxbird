@@ -20,6 +20,7 @@ export type SnapshotJson = {
   schemaVersion: number;
   savedAt: string;
   activeWorkspace: number;
+  sidebar?: "full" | "rail" | "hidden";
   workspaces: WorkspaceJson[];
 };
 
@@ -93,7 +94,7 @@ export function planSnapshot(text: string): SnapshotJson {
     const color = normalizeColor(w.color ?? null) ?? null; // unknown values are dropped
     return { name: str(w.name).trim() || `Workspace ${i + 1}`, activePaneIndex: clampIndex(w.activePaneIndex, countPanes(layout)), layout, color, ...(typeof w.chatsOpen === "boolean" ? { chatsOpen: w.chatsOpen } : {}), ...(w.recentOpen === true ? { recentOpen: true } : {}) };
   });
-  return { schemaVersion: SCHEMA_VERSION, savedAt: str(x.savedAt), activeWorkspace: clampIndex(x.activeWorkspace, workspaces.length), workspaces };
+  return { schemaVersion: SCHEMA_VERSION, savedAt: str(x.savedAt), activeWorkspace: clampIndex(x.activeWorkspace, workspaces.length), ...(x.sidebar === "rail" || x.sidebar === "hidden" ? { sidebar: x.sidebar } : {}), workspaces };
 }
 
 /** Serialized scrollback ends by moving the cursor back to where it was (mid-screen while a TUI like Claude was

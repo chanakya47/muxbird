@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { allPanes, type Surface } from "./panes";
 import { workspaces, activeId, restoreSnapshot } from "./workspaces";
+import { setSidebar, sidebarMode } from "./sidebarstate";
 import { logError } from "./log";
 import { confirmQuit } from "./closing";
 import { hideNotice, showNotice } from "./hooksnotice";
@@ -28,6 +29,7 @@ export function buildSnapshot(): SnapshotJson {
     schemaVersion: SCHEMA_VERSION,
     savedAt: new Date().toISOString(),
     activeWorkspace: Math.max(0, workspaces.findIndex((w) => w.id === activeId)),
+    ...(sidebarMode() === "full" ? {} : { sidebar: sidebarMode() }),
     workspaces: workspaces.map((ws) => ({
       name: ws.name,
       color: ws.color ?? null,
@@ -70,6 +72,7 @@ export async function restoreAtStartup(): Promise<boolean> {
     previous = planSnapshot(text);
     if (!previous.workspaces.length) return false;
     await restoreSnapshot(previous, { trusted: true, selectSaved: true });
+    if (previous.sidebar) setSidebar(previous.sidebar);
     return workspaces.length > 0;
   } catch (e) {
     console.warn("session restore failed, starting fresh:", e);

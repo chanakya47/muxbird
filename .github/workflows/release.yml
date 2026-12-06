@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag like v1.7.2 (it must match the version in tauri.conf.json) and this builds the installer, the portable
+# Push a tag like v1.8.0 (it must match the version in tauri.conf.json) and this builds the installer, the portable
 # ZIP, the checksums and latest.json (for the in-app updater), and publishes a GitHub Release with the CHANGELOG
 # section as its notes. See scripts/package.ps1 and docs/signing.md.
 on:

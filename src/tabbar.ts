@@ -1,10 +1,11 @@
-// Tab bar of a pane: shown when it has 2+ surfaces (and, as a drop target, on every pane while a tab is dragged).
+// Tab bar of a pane: shown on every pane (tabs.alwaysShow), else when it has 2+ surfaces.
 import { tabLabel, type Pane, type Surface } from "./panes";
 import { setOverlay } from "./browser";
 import {
-  closeSurface, locatePane, locateSurface, moveSurfaceTo, newTab, renameSurface, selectTab, refocusCurrent, type Workspace,
+  closeSurface, locatePane, locateSurface, moveSurfaceTo, moveSurfaceToWorkspace, splitWithSurface, newTab, renameSurface, selectTab, refocusCurrent, type Workspace,
 } from "./workspaces";
-import { loadShells } from "./shells";
+import { openPlusMenu } from "./plusmenu";
+import { previewRect, rootEdge, splitFor, zoneOf, type Rect } from "./dropzone";
 import { AGENT_INFO } from "./agents";
 
 let editing: string | null = null; // surface being renamed inline (don't redraw its bar meanwhile)
@@ -20,52 +21,16 @@ export function renderTabBar(ws: Workspace, pane: Pane) {
   const plus = document.createElement("div");
   plus.className = "tab-new";
   plus.textContent = "+";
-  plus.title = "New tab: choose a shell";
+  plus.title = "New tab, split, layout…";
   plus.addEventListener("click", (e) => {
     e.stopPropagation();
-    openShellMenu(plus, ws, pane);
+    openPlusMenu(plus, ws, pane);
   });
+  // middle-click on the empty part of the bar = a new terminal
+  bar.onauxclick = (e) => { if (e.button === 1 && e.target === bar) newTab(ws, pane); };
+  bar.onmousedown = (e) => { if (e.button === 1 && e.target === bar) e.preventDefault(); };
   bar.replaceChildren(...pane.surfaces.map((s) => makeTab(ws, pane, s)), plus);
 }
-
-// --- the "+" menu: a new tab with a chosen shell ---
-
-const menu = document.createElement("div");
-menu.className = "shell-menu";
-menu.hidden = true;
-document.body.appendChild(menu);
-
-function closeShellMenu() {
-  if (menu.hidden) return;
-  menu.hidden = true;
-  setOverlay("shellmenu", false);
-}
-
-async function openShellMenu(anchor: HTMLElement, ws: Workspace, pane: Pane) {
-  const list = await loadShells();
-  menu.replaceChildren(...list.map((sh) => {
-    const item = document.createElement("div");
-    item.className = "shell-menu-item";
-    item.textContent = sh.name;
-    item.addEventListener("click", () => {
-      closeShellMenu();
-      newTab(ws, pane, { shell: sh.id });
-    });
-    return item;
-  }));
-  const r = anchor.getBoundingClientRect();
-  menu.style.left = `${Math.min(r.left, innerWidth - 220)}px`;
-  menu.style.top = `${r.bottom + 2}px`;
-  menu.hidden = false;
-  setOverlay("shellmenu", true); // the native browser webviews would cover the menu
-}
-
-document.addEventListener("mousedown", (e) => {
-  if (!menu.hidden && !menu.contains(e.target as Node)) closeShellMenu();
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !menu.hidden) closeShellMenu();
-});
 
 function makeTab(ws: Workspace, pane: Pane, s: Surface): HTMLElement {
   const tab = document.createElement("div");
@@ -107,55 +72,102 @@ function makeTab(ws: Workspace, pane: Pane, s: Surface): HTMLElement {
 function dragOrClick(down: PointerEvent, tab: HTMLElement, ws: Workspace, pane: Pane, s: Surface) {
   tab.setPointerCapture(down.pointerId);
   let ghost: HTMLElement | null = null;
-  let target: HTMLElement | null = null;
-  const setTarget = (bar: HTMLElement | null) => {
-    if (bar === target) return;
-    target?.classList.remove("drop");
-    target = bar;
-    target?.classList.add("drop");
-  };
+  let preview: HTMLElement | null = null;
+  let drop: Drop | null = null;
   const move = (e: PointerEvent) => {
     if (!ghost) {
       if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 5) return;
       ghost = document.createElement("div");
       ghost.className = "tab-ghost";
       ghost.textContent = tabLabel(s);
-      document.body.append(ghost);
-      document.body.classList.add("tab-dragging"); // every pane shows its bar as a drop target
-      setOverlay("tab-drag", true); // bars may sit over browser webviews
+      preview = document.createElement("div");
+      preview.className = "drop-preview";
+      preview.hidden = true;
+      document.body.append(ghost, preview);
+      document.body.classList.add("tab-dragging");
+      setOverlay("tab-drag", true); // native browser views draw over HTML: hidden while dragging
+      document.addEventListener("keydown", esc, true);
     }
     ghost.style.left = `${e.clientX + 8}px`;
     ghost.style.top = `${e.clientY + 8}px`;
-    const under = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
-    setTarget(under?.closest<HTMLElement>(".ws-container.active .tabbar") ?? null);
+    drop = dropAt(e.clientX, e.clientY, s, pane);
+    showPreview(preview!, drop);
   };
   const up = (e: PointerEvent) => {
+    detach();
+    if (!ghost) return selectTab(ws, pane, s.id); // it was a click
+    const d = drop ?? dropAt(e.clientX, e.clientY, s, pane);
+    finish();
+    if (d) d.run();
+  };
+  const esc = (e: KeyboardEvent) => {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    cancel();
+  };
+  const detach = () => {
     tab.removeEventListener("pointermove", move);
     tab.removeEventListener("pointerup", up);
     tab.removeEventListener("lostpointercapture", cancel);
-    if (!ghost) return selectTab(ws, pane, s.id); // it was a click
-    const bar = target;
-    finish();
-    if (!bar) return;
-    const targetPane = locatePane(bar.closest<HTMLElement>(".pane")!.dataset.paneId!)?.pane;
-    if (targetPane) moveSurfaceTo(s.id, targetPane, dropIndex(bar, s.id, e.clientX));
+    document.removeEventListener("keydown", esc, true);
   };
   const finish = () => {
     ghost?.remove();
-    ghost = null;
-    setTarget(null);
+    preview?.remove();
+    ghost = preview = null;
+    drop = null;
     document.body.classList.remove("tab-dragging");
     setOverlay("tab-drag", false);
   };
-  const cancel = () => {
-    tab.removeEventListener("pointermove", move);
-    tab.removeEventListener("pointerup", up);
-    tab.removeEventListener("lostpointercapture", cancel);
-    finish();
-  };
+  const cancel = () => { detach(); finish(); };
   tab.addEventListener("pointermove", move);
   tab.addEventListener("pointerup", up);
   tab.addEventListener("lostpointercapture", cancel);
+}
+
+type Drop = { rect: Rect; label: string; run: () => void };
+
+/** What dropping the dragged tab here would do, or null (nothing / outside): a tab bar = at that position; the outer
+ *  edge of the workspace = a split at the root; a pane's edge zones = a split of it, its centre = a tab in it; a
+ *  workspace in the sidebar = moved there. */
+function dropAt(x: number, y: number, s: Surface, from: Pane): Drop | null {
+  const under = document.elementFromPoint(x, y) as HTMLElement | null;
+  if (!under) return null;
+  const side = under.closest<HTMLElement>("[data-id].ws-row, [data-id].rail-ws");
+  if (side?.dataset.id) {
+    const id = side.dataset.id;
+    const r = side.getBoundingClientRect();
+    return { rect: r, label: "move to workspace", run: () => { moveSurfaceToWorkspace(s.id, id); } };
+  }
+  const area = document.querySelector<HTMLElement>(".ws-container.active")?.getBoundingClientRect();
+  if (!area || x < area.left || x > area.right || y < area.top || y > area.bottom) return null;
+  const edge = rootEdge(area, x, y);
+  if (edge) {
+    const { dir, first } = splitFor(edge);
+    return { rect: previewRect(edge, area, true), label: "snap to the window edge", run: () => { splitWithSurface(s.id, null, dir, first); } };
+  }
+  const paneEl = under.closest<HTMLElement>(".pane");
+  const target = paneEl?.dataset.paneId ? locatePane(paneEl.dataset.paneId)?.pane : undefined;
+  if (!paneEl || !target) return null;
+  const rect = paneEl.getBoundingClientRect();
+  const bar = under.closest<HTMLElement>(".tabbar");
+  if (bar) {
+    if (target === from && target.surfaces.length === 1) return null;
+    return { rect, label: "tab", run: () => moveSurfaceTo(s.id, target, dropIndex(bar, s.id, x)) };
+  }
+  const zone = zoneOf(rect, x, y);
+  if (target === from && from.surfaces.length === 1) return null; // its only tab onto its own pane: nothing
+  if (zone === "center") return { rect, label: "tab", run: () => moveSurfaceTo(s.id, target, target.surfaces.length) };
+  const { dir, first } = splitFor(zone);
+  return { rect: previewRect(zone, rect), label: "split", run: () => { splitWithSurface(s.id, target.id, dir, first); } };
+}
+
+function showPreview(el: HTMLElement, d: Drop | null) {
+  el.hidden = !d;
+  if (!d) return;
+  Object.assign(el.style, { left: `${d.rect.left}px`, top: `${d.rect.top}px`, width: `${d.rect.width}px`, height: `${d.rect.height}px` });
+  el.dataset.kind = d.label;
 }
 
 /** Position in the final tab list: before the first other tab whose middle is right of the pointer. */

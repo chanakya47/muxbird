@@ -4,7 +4,7 @@ import { sendNotification } from "@tauri-apps/plugin-notification";
 import { createTerminal } from "./terminal";
 import {
   equalize, nearestSplit,
-  activeSurface, allPanes, allSurfaces, detachSurface, findPane, findSurface, insertSurface, minSize, moveSurface,
+  activeSurface, tabsAlways, splitRoot, allPanes, allSurfaces, detachSurface, findPane, findSurface, insertSurface, minSize, moveSurface,
   parentOf, removePane, splitPane, DIVIDER, type Node, type Pane, type Split, type Surface, type BrowserSurface,
   chatName, type DiffSurface,
 } from "./panes";
@@ -241,7 +241,7 @@ function makeDivider(node: Split, splitEl: HTMLElement, aEl: HTMLElement): HTMLE
   return div;
 }
 
-function render(ws: Workspace) {
+export function render(ws: Workspace) {
   const root = build(ws.root);
   root.style.flex = "1 1 0";
   ws.el.replaceChildren(root);
@@ -252,7 +252,7 @@ function render(ws: Workspace) {
 export function syncPane(ws: Workspace, pane: Pane) {
   const shown = ws.id === activeId;
   const current = activeSurface(pane);
-  pane.el.classList.toggle("tabs", pane.surfaces.length > 1);
+  pane.el.classList.toggle("tabs", tabsAlways.on || pane.surfaces.length > 1);
   pane.el.classList.toggle("notified", pane.surfaces.some((s) => s.unread > 0));
   for (const s of pane.surfaces) {
     const visible = s === current;
@@ -262,6 +262,8 @@ export function syncPane(ws: Workspace, pane: Pane) {
   renderTabBar(ws, pane);
   scheduleSync(); // native browser webviews follow their placeholders / visibility
 }
+
+export const syncAllWorkspaces = () => workspaces.forEach(syncWorkspace);
 
 export function syncWorkspace(ws: Workspace) {
   const panes = allPanes(ws.root);
@@ -659,6 +661,49 @@ export function moveSurfaceTo(surfaceId: string, target: Pane, index: number) {
   syncWorkspace(ws);
   if (ws.id === activeId) focusCurrent(ws);
   onChange();
+}
+
+/** Moves a surface into a NEW pane next to `targetPaneId` (null = at the outer edge of the whole workspace), same
+ *  workspace. Its shell, scrollback or webview move with it; an emptied source pane is removed. Does nothing (false)
+ *  when the surface is the only tab of the very pane it is dropped on. */
+export function splitWithSurface(surfaceId: string, targetPaneId: string | null, dir: Split["dir"], first: boolean): boolean {
+  const loc = locateSurface(surfaceId);
+  if (!loc) return false;
+  const { ws, pane: from, surface } = loc;
+  if (targetPaneId && !findPane(ws.root, targetPaneId)) return false;
+  if (from.surfaces.length === 1 && (targetPaneId === from.id || (!targetPaneId && ws.root.kind === "pane"))) return false;
+  unzoom(ws);
+  const pane = makePane(ws);
+  moveSurface(from, pane, surface.id, 0);
+  hostOf(pane).append(surface.el);
+  ws.root = targetPaneId ? splitPane(ws.root, targetPaneId, dir, pane, first) : splitRoot(ws.root, dir, pane, first);
+  ws.activePaneId = pane.id;
+  if (from.surfaces.length === 0) closePane(ws, from.id); // re-renders + focuses
+  else {
+    render(ws);
+    if (ws.id === activeId) focusCurrent(ws);
+    onChange();
+  }
+  return true;
+}
+
+/** Moves a surface to another workspace as a new pane on its right. Refused (false) when it is the only surface of its
+ *  workspace: that would close the workspace. Limit: its shell keeps the old MUXBIRD_WORKSPACE_ID in its environment. */
+export function moveSurfaceToWorkspace(surfaceId: string, targetWsId: string): boolean {
+  const loc = locateSurface(surfaceId);
+  const target = workspaces.find((w) => w.id === targetWsId);
+  if (!loc || !target || target === loc.ws || allSurfaces(loc.ws.root).length < 2) return false;
+  const { ws, pane: from, surface } = loc;
+  unzoom(target);
+  const pane = makePane(target);
+  moveSurface(from, pane, surface.id, 0);
+  hostOf(pane).append(surface.el);
+  target.root = splitRoot(target.root, "row", pane, false);
+  render(target);
+  if (from.surfaces.length === 0) closePane(ws, from.id);
+  else syncWorkspace(ws);
+  onChange();
+  return true;
 }
 
 /** Ctrl+Alt+Shift+Arrow: move the current tab into the neighbouring pane. */

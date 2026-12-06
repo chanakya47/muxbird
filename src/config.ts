@@ -1,5 +1,9 @@
 // Loads %APPDATA%\Muxbird\muxbird.json (created from the template on first launch) and applies it live.
 // A bad file never replaces the last good config: a red banner says what's wrong (8s).
+import { themeById, cssVars } from "./apptheme";
+import { tabsAlways } from "./panes";
+import { syncAllWorkspaces } from "./workspaces";
+import { setSidebar } from "./sidebarstate";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { parseConfig, setConfig, template, cfg, changedPaths, setDefaultFolderExists } from "./configmodel";
@@ -39,6 +43,8 @@ const templateActions = () => actions.map((a) => ({
   keys: a.defaultKeys[0] ?? "",
 }));
 
+let lastVisible: boolean | null = null;
+
 /** Font, colors, cursor… on every open terminal, then refit. */
 export function refreshTerminals() {
   for (const ws of workspaces) {
@@ -58,10 +64,20 @@ function applyConfig() {
   // the UI follows the terminal background (cmux matchTerminalBackground): sidebar ~8% darker, borders ~6% lighter
   const bg = c.terminal.colors.background;
   document.body.style.setProperty("--term-bg", bg); // the padding around each terminal
-  document.body.style.setProperty("--bg", bg);
-  document.body.style.setProperty("--sidebar-bg", shade(bg, -0.08));
-  document.body.style.setProperty("--border", shade(bg, 0.06));
-  document.body.classList.toggle("sidebar-hidden", !c.sidebar.visible);
+  const th = themeById(c.app.theme);
+  if (c.app.theme === "dark") { // today's look: the UI follows the terminal background
+    document.body.style.setProperty("--bg", bg);
+    document.body.style.setProperty("--sidebar-bg", shade(bg, -0.08));
+    document.body.style.setProperty("--border", shade(bg, 0.06));
+    for (const k of ["--text", "--text-dim", "--item-hover", "--item-active", "--accent", "--accent-fg", "--ok", "--warn", "--bad", "--idle"]) document.body.style.setProperty(k, cssVars(th.ui)[k]);
+  } else for (const [k, v] of Object.entries(cssVars(th.ui))) document.body.style.setProperty(k, v);
+  document.body.style.setProperty("--term-bg", bg);
+  document.body.classList.toggle("theme-light", c.app.theme === "light");
+  if (tabsAlways.on !== c.tabs.alwaysShow) { tabsAlways.on = c.tabs.alwaysShow; syncAllWorkspaces(); }
+  if (c.sidebar.visible !== lastVisible) { // the file's start state; not re-applied on unrelated edits
+    lastVisible = c.sidebar.visible;
+    setSidebar(c.sidebar.visible ? "full" : c.sidebar.collapsed === "hidden" ? "hidden" : "rail");
+  }
   invoke("set_close_to_tray", { on: c.app.closeToTray === true }).catch(() => {});
   syncCloseAsk();
   const hk = c.app.globalHotkey;
@@ -109,6 +125,14 @@ export async function loadConfig(): Promise<string | null> {
     } catch (e) {
       themeError = `muxbird.json: terminal.theme "${r.config.terminal.theme}": ${e instanceof Error ? e.message : e} (built-in theme kept)`;
     }
+  }
+  if (config.app.theme !== "dark") { // the theme's palette, except the terminal colours the file sets itself
+    const own = new Set(changedPaths(r.config, r.explicit));
+    const p = themeById(config.app.theme).term, k = config.terminal.colors;
+    config = { ...config, terminal: { ...config.terminal, colors: {
+      background: own.has("terminal.colors.background") ? k.background : p.background, foreground: own.has("terminal.colors.foreground") ? k.foreground : p.foreground,
+      cursor: own.has("terminal.colors.cursor") ? k.cursor : p.cursor, selection: own.has("terminal.colors.selection") ? k.selection : p.selection,
+      ansi: own.has("terminal.colors.ansi") ? k.ansi : p.ansi } } };
   }
   setConfig(config);
   // app.defaultWorkspacePath: a missing folder → new workspaces start in %USERPROFILE%, and a banner says so

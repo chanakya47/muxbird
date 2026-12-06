@@ -6,10 +6,11 @@ import { cfg } from "./configmodel";
 import { openChats, recentChats, resumeCommand, SHOWN_RECENT, ago, stepChat, isHidden, setHidden, jobDot, type Hidden, type PastChat } from "./chats";
 import {
   workspaces, activeId, activeWorkspace, activePane, currentSurface, selectWorkspace, focusSurface, closeSurface, newTab,
-  whenReady, type Workspace,
+  whenReady, refreshSurface, type Workspace,
 } from "./workspaces";
 import { createOverlay, button, h } from "./overlay";
 import { logError } from "./log";
+import { matchJob, type Job } from "./chats";
 
 let byCwd: Record<string, PastChat[]> = {};
 let rerender = () => {};
@@ -48,9 +49,38 @@ export function startChatTree(render: () => void) {
   // "waiting 3m" counts up
   setInterval(() => { if (workspaces.some((w) => allSurfaces(w.root).some((s) => s.agent?.state === "waiting"))) rerender(); }, 30_000);
   setTimeout(refreshChats, 1500);
+  setInterval(refreshNames, 2_000);
+  setTimeout(refreshNames, 1000);
 }
 
-const openIds = () => new Set(workspaces.flatMap((w) => allSurfaces(w.root)).map((s) => s.agent?.sessionId).filter((x): x is string => !!x));
+let naming = false;
+/** Gives every open Claude tab the name Claude's agents view has for its chat (and forgets it when the chat is gone). */
+export async function refreshNames() {
+  if (naming) return;
+  naming = true;
+  try {
+    const got = await invoke<{ jobs: Job[]; refs: Record<string, string> }>("chat_names");
+    let any = false;
+    for (const ws of workspaces) {
+      for (const s of allSurfaces(ws.root)) {
+        if (s.kind !== "terminal") continue;
+        const j = matchJob(got.jobs, got.refs[s.id], s.agent?.sessionId, s.job?.id);
+        const next = j ? { name: j.name, id: j.attach, session: j.id } : undefined;
+        if (JSON.stringify(next) === JSON.stringify(s.job)) continue;
+        s.job = next;
+        any = true;
+        refreshSurface(s);
+      }
+    }
+    if (any) changed();
+  } catch (e) {
+    logError("chat names", e, "warn");
+  } finally {
+    naming = false;
+  }
+}
+
+const openIds = () => new Set(workspaces.flatMap((w) => allSurfaces(w.root)).flatMap((s) => [s.agent?.sessionId, s.kind === "terminal" ? s.job?.session : undefined]).filter((x): x is string => !!x));
 
 const HIDDEN_KEY = "muxbird.hiddenChats";
 const hiddenChats = (): Hidden => { try { return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "{}") ?? {}; } catch { return {}; } };
@@ -83,9 +113,9 @@ function recentMenu(chat: PastChat) {
 export const openLabel = (s: Surface) => chatName(s) ?? tabLabel(s);
 
 /** A new tab in the workspace's active pane that runs `command` once the shell is ready. */
-export async function openInNewTab(ws: Workspace, command: string | null, cwd?: string, made?: (surfaceId: string) => void) {
+export async function openInNewTab(ws: Workspace, command: string | null, cwd?: string, made?: (surfaceId: string) => void, inPane?: import("./panes").Pane) {
   selectWorkspace(ws.id);
-  const pane = activePane(ws);
+  const pane = inPane ?? activePane(ws);
   if (!pane) return;
   const s = await newTab(ws, pane, cwd ? { cwd } : {});
   made?.(s.id);
@@ -94,14 +124,16 @@ export async function openInNewTab(ws: Workspace, command: string | null, cwd?: 
   if (!s.exited) await invoke("pty_write", { id: s.id, data: command + "\r" }); // the user clicked it
 }
 
-const attached = new Map<string, string>(); // job id → the tab we attached it in
-
 export function resume(ws: Workspace, chat: PastChat) {
   const cmd = resumeCommand(chat);
   if (!cmd) return;
-  const tab = chat.attach && attached.get(chat.attach);
-  if (tab && workspaces.some((w) => allSurfaces(w.root).some((s) => s.id === tab && s.kind === "terminal" && !s.exited))) return focusSurface(tab);
-  openInNewTab(ws, cmd, chat.cwd, (id) => { if (chat.attach) attached.set(chat.attach, id); }).catch((e) => logError("resume chat", e, "warn"));
+  // a chat that is already open anywhere: jump to it, never a second copy
+  const open = workspaces.flatMap((w) => allSurfaces(w.root)).find((s) => s.kind === "terminal" && !s.exited && (s.agent?.sessionId === chat.id || s.job?.session === chat.id));
+  if (open) return focusSurface(open.id);
+  openInNewTab(ws, cmd, chat.cwd, (id) => {
+    const s = workspaces.flatMap((w) => allSurfaces(w.root)).find((x) => x.id === id);
+    if (s?.kind === "terminal" && chat.attach) { s.job = { name: chat.title, id: chat.attach, session: chat.id }; refreshSurface(s); }
+  }).catch((e) => logError("resume chat", e, "warn"));
 }
 
 export function stepOpenChat(step: 1 | -1) {
@@ -113,18 +145,23 @@ export function stepOpenChat(step: 1 | -1) {
 
 // --- "+ New chat" ------------------------------------------------------------------------------------------
 
-const NEW_CHATS: [string, string | null, string | null][] = [
+export const NEW_CHATS: [string, string | null, string | null][] = [
   ["Claude Code", "claude", "claude"], ["Claude Code — Opus", "claude --model opus", "claude"],
   ["Claude Code — Sonnet", "claude --model sonnet", "claude"], ["Codex", "codex", "codex"],
   ["Antigravity CLI", "agy", "agy"], ["OpenCode", "opencode", "opencode"], ["Plain shell", null, null],
 ];
 const menu = createOverlay("newchat", "chat-menu");
 
-async function newChatMenu(ws: Workspace) {
+/** The agents of NEW_CHATS that are installed (plus a plain shell). */
+export async function installedChats() {
   const names = NEW_CHATS.map(([, , exe]) => exe).filter((x): x is string => !!x);
   const found = await invoke<string[]>("agents_on_path", { names }).catch(() => names);
+  return NEW_CHATS.filter(([, , exe]) => !exe || found.includes(exe));
+}
+
+async function newChatMenu(ws: Workspace) {
   menu.el.replaceChildren(h("div", "ov-title", "New chat"),
-    ...NEW_CHATS.filter(([, , exe]) => !exe || found.includes(exe)).map(([label, cmd]) =>
+    ...(await installedChats()).map(([label, cmd]) =>
       button(label, () => { menu.close(false); openInNewTab(ws, cmd).catch((e) => logError("new chat", e, "warn")); }, "ov-item")));
   menu.open();
   menu.el.querySelector<HTMLElement>("button")?.focus();

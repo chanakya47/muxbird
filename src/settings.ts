@@ -25,6 +25,7 @@ const SECTIONS: Section[] = [
   { title: "General", fields: [
     { path: "app.defaultWorkspacePath", label: "Start folder for new workspaces (empty = your user folder)", kind: "folder" },
     { path: "terminal.shell", label: "Default shell", kind: "shell" },
+    { path: "app.theme", label: "Theme" },
     { path: "app.newWorkspacePlacement", label: "New workspaces go at the" },
     { path: "app.closeToTray", label: "The window's × hides Muxbird to the tray (unchecked: it quits)", kind: "bool" },
     { path: "app.startMinimized", label: "Start minimized" },
@@ -42,6 +43,8 @@ const SECTIONS: Section[] = [
     { path: "terminal.cursorBlink", label: "Blinking cursor" },
     { path: "terminal.copyOnSelect", label: "Copy on select" },
     { path: "sidebar.width", label: "Sidebar width (px)" },
+    { path: "sidebar.collapsed", label: "Hiding the sidebar leaves" },
+    { path: "tabs.alwaysShow", label: "Tab bar on every pane (even with one tab)" },
     { path: "sidebar.visible", label: "Show the sidebar" },
     { path: "sidebar.showChatName", label: "Sidebar: chat name and agent dots" },
     { path: "sidebar.showBranch", label: "Sidebar: git branch" },

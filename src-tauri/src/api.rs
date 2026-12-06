@@ -10,7 +10,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
 use tokio::sync::oneshot;
 
-const PIPE: &str = r"\\.\pipe\muxbird";
+const PIPE: &str = r"\\.\pipe\muxbird-test";
 const MAX_REQUEST: u64 = 1 << 20; // 1 MB
 const TIMEOUT: Duration = Duration::from_secs(5);
 

@@ -327,6 +327,7 @@ pub fn run() {
             history::agents_on_path,
             history::usage_history,
             ports::pty_agents,
+            ports::chat_names,
         ])
         .on_window_event(|window, event| {
             // closing the window: let the frontend save the session first (it calls app_quit), 2s at most

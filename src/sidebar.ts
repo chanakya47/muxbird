@@ -11,8 +11,12 @@ import { shortenHome } from "./osc";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { cfg } from "./configmodel";
 import { arrow, expanded, renderTree, startChatTree } from "./chattree";
+import { clampWidth, sidebarMode, toggleSidebar } from "./sidebarstate";
+import { updateConfig } from "./config";
 
+const PANEL_ICON = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.7" y="2.7" width="12.6" height="10.6" rx="1.8"/><path d="M6 2.9v10.2"/></svg>`;
 let list: HTMLElement;
+let rail: HTMLElement;
 let editing: string | null = null;
 let dragging = false; // a row is being dragged: no re-render until it's dropped
 let suppressClick = false;
@@ -22,10 +26,17 @@ export function setHome(dir: string) { home = dir; }
 export function initSidebar(root: HTMLElement) {
   root.innerHTML = `
     <div class="sidebar-header">
+      <button class="side-toggle" title="Hide sidebar (Ctrl+Shift+B)" aria-label="Toggle sidebar">${PANEL_ICON}</button>
       <span class="sidebar-title">Workspaces</span>
       <button class="new-btn" title="New workspace (Ctrl+Shift+N)">+</button>
     </div>
-    <div class="ws-list"></div>`;
+    <div class="ws-list"></div>
+    <div class="rail"><button class="side-toggle" title="Show sidebar (Ctrl+Shift+B)" aria-label="Toggle sidebar">${PANEL_ICON}</button><div class="rail-list"></div><button class="rail-new" title="New workspace (Ctrl+Shift+N)">+</button></div>
+    <div class="sidebar-edge" title="Drag to resize · double-click: default"></div>`;
+  root.querySelectorAll(".side-toggle").forEach((b) => b.addEventListener("click", () => toggleSidebar()));
+  rail = root.querySelector(".rail-list")!;
+  root.querySelector(".rail-new")!.addEventListener("click", () => createWorkspace());
+  initEdge(root.querySelector<HTMLElement>(".sidebar-edge")!);
   startChatTree(renderSidebar);
   root.querySelector(".new-btn")!.addEventListener("click", () => createWorkspace());
   list = root.querySelector(".ws-list")!;
@@ -42,6 +53,7 @@ let queueBadge: (surfaceId: string) => string = () => "";
 export function setQueueBadge(fn: (surfaceId: string) => string) { queueBadge = fn; }
 
 export function renderSidebar() {
+  renderRail();
   if (editing || dragging) return; // don't clobber an open rename input or a drag
   // rows are rebuilt on every change: keep keyboard focus on the same control of the tree
   const held = list.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
@@ -128,6 +140,48 @@ export function renderSidebar() {
   if (heldAt >= 0) list.querySelector(`.ws-row[data-id="${CSS.escape(heldRow!.dataset.id!)}"]`)?.querySelectorAll("button")[heldAt]?.focus();
 }
 
+/** The collapsed sidebar: one square per workspace (number or first letter, its colour, a dot when it needs you). */
+function renderRail() {
+  rail.replaceChildren(...workspaces.map((ws, i) => {
+    const b = document.createElement("button");
+    b.className = "rail-ws" + (ws.id === activeId ? " active" : "");
+    b.dataset.id = ws.id;
+    const surfaces = allSurfaces(ws.root);
+    const need = surfaces.some((s) => s.unread > 0 || s.agent?.state === "waiting");
+    const chat = chatName(currentSurface(ws) ?? surfaces[0] ?? { title: "" });
+    b.title = chat ? `${ws.name} — ${chat}` : ws.name;
+    b.textContent = i < 9 ? String(i + 1) : (ws.name.trim()[0] ?? "?").toUpperCase();
+    const color = colorValue(ws.color);
+    if (color) b.style.setProperty("--ws-color", color);
+    b.classList.toggle("colored", !!color);
+    if (need) b.append(Object.assign(document.createElement("span"), { className: "rail-dot" }));
+    b.addEventListener("click", () => selectWorkspace(ws.id));
+    return b;
+  }));
+}
+
+/** Drag the sidebar's right edge: width 180–420, saved to sidebar.width; double-click = the default. */
+function initEdge(edge: HTMLElement) {
+  edge.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || sidebarMode() !== "full") return;
+    e.preventDefault();
+    edge.setPointerCapture(e.pointerId);
+    document.body.classList.add("dragging-edge");
+    const move = (ev: PointerEvent) => document.body.style.setProperty("--sidebar-width", `${clampWidth(ev.clientX)}px`);
+    const up = (ev: PointerEvent) => {
+      edge.removeEventListener("pointermove", move);
+      edge.removeEventListener("pointerup", up);
+      edge.removeEventListener("pointercancel", up);
+      document.body.classList.remove("dragging-edge");
+      updateConfig([[["sidebar", "width"], clampWidth(ev.clientX)]]).catch((err) => console.warn("sidebar width not saved", err));
+    };
+    edge.addEventListener("pointermove", move);
+    edge.addEventListener("pointerup", up);
+    edge.addEventListener("pointercancel", up);
+  });
+  edge.addEventListener("dblclick", () => updateConfig([[["sidebar", "width"], 240]]).catch(() => {}));
+}
+
 /** `⎇ main  ·  :3000 :5173 +2` — each port opens http://localhost:PORT in the built-in browser. */
 function renderPorts(el: HTMLElement, ws: Workspace, branch: string, ports: number[]) {
   el.replaceChildren();
@@ -152,7 +206,7 @@ function renderPorts(el: HTMLElement, ws: Workspace, branch: string, ports: numb
 }
 
 const LOG_COLORS: Record<string, string> = {
-  info: "var(--text-dim)", progress: "var(--accent)", success: "#4ec96b", warning: "#e0b341", error: "#f06c6c",
+  info: "var(--text-dim)", progress: "var(--accent)", success: "var(--ok)", warning: "var(--warn)", error: "var(--bad)",
 };
 
 /** Status pills, progress bar and last log line (set by `mb set-status` / `set-progress` / `log`). */

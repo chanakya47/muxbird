@@ -1,7 +1,7 @@
 // Self-check for the layout and surface helpers. Run: node src/panes.test.ts
 import assert from "node:assert/strict";
 import {
-  activeSurface, allPanes, allSurfaces, detachSurface, findPane, findSurface, insertSurface, minSize, moveSurface,
+  activeSurface, allPanes, allSurfaces, detachSurface, findPane, findSurface, insertSurface, minSize, tabsAlways, moveSurface,
   parentOf, removePane, splitPane, tabLabel, equalize, nearestSplit, type Node, type Pane, type Surface,
 } from "./panes.ts";
 
@@ -35,10 +35,15 @@ assert.equal(removePane(root, "X"), root);
 
 // minimum sizes: L | (T / (B | B2)); a pane with 2+ tabs needs room for its tab bar
 const nested: Node = splitPane(root, "B", "row", p("B2"));
+tabsAlways.on = false; // the old behaviour: a bar only with 2+ tabs
 assert.equal(minSize(nested, "row"), 80 + 4 + (80 + 4 + 80));
 assert.equal(minSize(nested, "col"), 40 + 4 + 40);
 assert.equal(minSize(p("X", "x1", "x2"), "col"), 40 + 28);
 assert.equal(minSize(p("X", "x1", "x2"), "row"), 80);
+tabsAlways.on = true; // tabs.alwaysShow: the bar height counts on every pane
+assert.equal(minSize(nested, "col"), (40 + 28) + 4 + (40 + 28));
+assert.equal(minSize(p("X", "x1", "x2"), "col"), 40 + 28);
+tabsAlways.on = false;
 
 // --- surfaces
 const a = p("A", "a1", "a2", "a3");

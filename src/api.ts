@@ -1,4 +1,6 @@
 import { addPrompt, touched } from "./queuerunner";
+import { applyLayout } from "./layouts";
+import { LAYOUTS, layoutById } from "./layoutspec";
 import { startTime, whyNoQueue } from "./queue";
 import { newFromTemplate } from "./templateui";
 import { groupRows, sinceDays, sumRows, claudeUse, statsCache, dayKey, type By, type History, type Sum } from "./usagehist";
@@ -323,6 +325,12 @@ async function dispatch(req: Req): Promise<unknown> {
     case "close-tab":
       closeSurface(targetSurface(req).surface.id);
       return {};
+    case "layout": {
+      const name = str(a.name) ?? "";
+      if (!layoutById(name)) throw new Error(`unknown layout "${name}" (${LAYOUTS.map((l) => l.id).join(", ")})`);
+      await applyLayout(name, targetWorkspace(req));
+      return {};
+    }
     case "rename-tab": {
       const name = typeof a.name === "string" ? a.name : "";
       renameSurface(targetSurface(req).surface.id, name || null);

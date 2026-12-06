@@ -90,6 +90,60 @@ pub fn pty_agents(state: State<PtyState>) -> HashMap<String, String> {
     out
 }
 
+/// The chat a `claude` command line names: `claude attach <id|name>`, `--resume <id>`, `-r <id>`, `--session-id <id>`.
+pub fn chat_ref(args: &[String]) -> Option<String> {
+    let ok = |s: &str| !s.is_empty() && s.len() <= 100 && !s.starts_with('-');
+    if args.get(1).is_some_and(|a| a == "attach") {
+        return args.get(2).filter(|s| ok(s)).cloned();
+    }
+    for (i, a) in args.iter().enumerate() {
+        if matches!(a.as_str(), "--resume" | "-r" | "--session-id") {
+            return args.get(i + 1).filter(|s| ok(s)).cloned();
+        }
+        if let Some(v) = a.strip_prefix("--resume=").filter(|s| ok(s)) {
+            return Some(v.to_string());
+        }
+    }
+    None
+}
+
+#[derive(serde::Serialize, Default)]
+pub struct ChatNames {
+    jobs: Vec<crate::history::Job>,
+    refs: HashMap<String, String>, // ptyId → the chat its `claude` was started on
+}
+
+/// Claude's agents-view records, and which chat each terminal's `claude` is attached to / resumed.
+#[tauri::command]
+pub fn chat_names(state: State<PtyState>) -> ChatNames {
+    let mut out = ChatNames { jobs: crate::history::jobs_all(), refs: HashMap::new() };
+    let shells = state.shell_pids();
+    if shells.is_empty() || out.jobs.is_empty() {
+        return out;
+    }
+    let Ok(mut sys) = System::new() else { return out };
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing().with_cmd(UpdateKind::OnlyIfNotSet));
+    let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
+    for (pid, p) in sys.processes() {
+        if let Some(parent) = p.parent() {
+            children.entry(parent.as_u32()).or_default().push(pid.as_u32());
+        }
+    }
+    for (id, shell) in shells {
+        let found = tree(&children, shell).into_iter().filter(|&pid| pid != shell).find_map(|pid| {
+            let p = sys.process(sysinfo::Pid::from_u32(pid))?;
+            if !p.name().to_string_lossy().to_ascii_lowercase().starts_with("claude") {
+                return None;
+            }
+            chat_ref(&p.cmd().iter().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>())
+        });
+        if let Some(r) = found {
+            out.refs.insert(id, r);
+        }
+    }
+    out
+}
+
 /// Which agent a process is: its exe name, or (for node/python launchers) its command line.
 pub fn agent_kind(name: &str, cmd: &str) -> Option<&'static str> {
     let exe = name.trim_end_matches(".exe");
@@ -222,5 +276,21 @@ mod tests {
         assert_eq!(agent_kind("node.exe", "node server.js"), None);
         assert_eq!(agent_kind("python.exe", "python manage.py runserver"), None);
         assert_eq!(agent_kind("pwsh.exe", ""), None);
+    }
+}
+
+#[cfg(test)]
+mod chat_ref_tests {
+    use super::chat_ref;
+    fn r(a: &[&str]) -> Option<String> { chat_ref(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>()) }
+    #[test]
+    fn finds_the_chat_a_claude_was_started_on() {
+        assert_eq!(r(&["claude.exe", "attach", "218c3e99"]).as_deref(), Some("218c3e99"));
+        assert_eq!(r(&["claude", "--resume", "abc-1"]).as_deref(), Some("abc-1"));
+        assert_eq!(r(&["claude", "-r", "abc-1", "--x"]).as_deref(), Some("abc-1"));
+        assert_eq!(r(&["claude", "--resume=abc-1"]).as_deref(), Some("abc-1"));
+        assert_eq!(r(&["claude"]), None);
+        assert_eq!(r(&["claude", "attach"]), None);
+        assert_eq!(r(&["claude", "--resume", "--verbose"]), None);
     }
 }

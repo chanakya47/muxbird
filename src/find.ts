@@ -5,7 +5,7 @@ import { activeWorkspace, currentSurface } from "./workspaces";
 import type { TerminalSurface } from "./panes";
 import { cfg } from "./configmodel";
 
-const ACCENT = "#4a9eff";
+const accent = () => getComputedStyle(document.body).getPropertyValue("--accent").trim() || "#4a9eff";
 
 /** `a` over `b` at `alpha` as #RRGGBB (the search addon doesn't take alpha colors). */
 function blend(a: string, b: string, alpha: number): string {
@@ -40,8 +40,8 @@ function options(incremental: boolean): ISearchOptions {
   return {
     caseSensitive, regex, incremental,
     decorations: {
-      matchBackground: blend(ACCENT, bg, 0.4), activeMatchBackground: ACCENT,
-      matchOverviewRuler: blend(ACCENT, bg, 0.4), activeMatchColorOverviewRuler: ACCENT,
+      matchBackground: blend(accent(), bg, 0.4), activeMatchBackground: accent(),
+      matchOverviewRuler: blend(accent(), bg, 0.4), activeMatchColorOverviewRuler: accent(),
     },
   };
 }

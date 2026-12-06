@@ -11,7 +11,7 @@ use std::os::windows::process::CommandExt;
 #[path = "../paths.rs"]
 mod paths;
 
-const PIPE: &str = r"\\.\pipe\muxbird";
+const PIPE: &str = r"\\.\pipe\muxbird-test";
 /// Child processes (reg, where) must not flash a console window when the app runs mb.exe in the background.
 const NO_WINDOW: u32 = 0x0800_0000;
 
@@ -87,6 +87,7 @@ other:
   mb move-workspace up|down|top|bottom [--workspace ID]
   mb zoom-pane [--pane ID]                toggle pane zoom (= Ctrl+Alt+Shift+Enter)
   mb equalize [--workspace ID]            equal space for the panes (= Ctrl+Alt+Shift+=)
+  mb layout NAME [--workspace ID]         side-by-side, stacked, one-two, two-one, grid, columns (moves tabs, closes none)
   mb font-size +N|-N|reset|N              all terminals (not saved)
   mb palette                              open the command palette
   mb completion powershell                print a PowerShell completer; add to your profile:
@@ -246,6 +247,7 @@ fn spec(cmd: &str) -> Option<Spec> {
         "spawn" => (&["base", "name", "cwd"], &[], &["n", "agent", "prompt"], 3),
         "review" => (&["name", "cwd"], &[], &[], 0),
         "rename" => (&["workspace"], &[], &["name"], 1),
+        "layout" => (&["workspace"], &[], &["name"], 1),
         "notify" => (&["title", "subtitle", "body", "surface", "tab", "pane"], &[], &["body"], 0),
         "set-status" => (&["icon", "color", "priority", "workspace"], &[], &["key", "text"], 2),
         "clear-status" => (&["workspace"], &[], &["key"], 1),
@@ -646,7 +648,7 @@ const COMMANDS: &[&str] = &[
     "rename-tab", "focus", "identify", "send", "send-key", "notify", "list-notifications", "clear-notifications",
     "set-status", "clear-status", "list-status", "set-progress", "clear-progress", "log", "clear-log", "list-log",
     "sidebar-state", "restore-session", "reload-config", "config-path", "set-color", "move-workspace", "zoom-pane",
-    "equalize", "font-size", "palette", "list-themes", "ping", "usage", "spawn", "review", "queue",
+    "equalize", "font-size", "palette", "list-themes", "ping", "usage", "spawn", "review", "queue", "layout",
 ];
 
 /// Fixed positional values the completer offers for a command.

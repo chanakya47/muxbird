@@ -35,9 +35,13 @@ export const DEFAULTS = {
       ],
     },
   },
+  tabs: {
+    alwaysShow: true,
+  },
   sidebar: {
     width: 240,
     visible: true,
+    collapsed: "rail" as "rail" | "hidden",
     showBranch: true,
     showPorts: true,
     showStatus: true,
@@ -70,6 +74,7 @@ export const DEFAULTS = {
     hostsToOpenInApp: ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"],
   },
   app: {
+    theme: "dark" as "dark" | "light" | "pink" | "orange" | "lime" | "blue",
     newWorkspacePlacement: "end" as "end" | "afterCurrent",
     autoResumeAgents: true,
     confirmQuitWithRunning: true,
@@ -176,6 +181,8 @@ const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 export const ENUMS: Record<string, readonly string[]> = {
   "terminal.cursorStyle": ["block", "bar", "underline"],
   "sidebar.chatTree": ["expanded", "collapsed", "off"],
+  "sidebar.collapsed": ["rail", "hidden"],
+  "app.theme": ["dark", "light", "pink", "orange", "lime", "blue"],
   "notifications.sound": ["off", "soft", "chime"],
   "app.newWorkspacePlacement": ["end", "afterCurrent"],
 };
@@ -409,9 +416,13 @@ ${ansi}
       ],
     },
   },
+  "tabs": {
+    "alwaysShow": ${d.tabs.alwaysShow},          // every pane shows its tab bar, even with one tab (false: only with 2+)
+  },
   "sidebar": {
     "width": ${d.sidebar.width},              // px
     "visible": ${d.sidebar.visible},           // Ctrl+Shift+B toggles it
+    "collapsed": "${d.sidebar.collapsed}",      // what hiding it leaves: "rail" (workspace squares) or "hidden"
     "showBranch": true,
     "showPorts": true,
     "showStatus": true,          // mb set-status pills
@@ -445,6 +456,7 @@ ${ansi}
     "hostsToOpenInApp": ${j(d.browser.hostsToOpenInApp)},
   },
   "app": {
+    "theme": "${d.app.theme}",          // "dark" | "light" | "pink" | "orange" | "lime" | "blue" (terminal.colors you set yourself win)
     "newWorkspacePlacement": "end", // "end" | "afterCurrent"
     "autoResumeAgents": true,       // resume the coding agents that were running (claude --resume, codex resume --last, …)
     "confirmQuitWithRunning": true,  // ask before quitting while an agent works or a command runs

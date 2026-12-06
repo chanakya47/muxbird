@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import { previewRect, rootEdge, splitFor, zoneOf } from "./dropzone.ts";
+
+const r = { left: 100, top: 50, width: 400, height: 200 };
+assert.equal(zoneOf(r, 300, 150), "center");
+assert.equal(zoneOf(r, 110, 150), "left");
+assert.equal(zoneOf(r, 490, 150), "right");
+assert.equal(zoneOf(r, 300, 55), "top");
+assert.equal(zoneOf(r, 300, 245), "bottom");
+assert.equal(zoneOf(r, 105, 52), "top", "a corner: the nearer edge (by fraction) wins");
+assert.equal(zoneOf(r, 100 + 400 * 0.31, 150), "center");
+assert.equal(rootEdge(r, 105, 150), "left");
+assert.equal(rootEdge(r, 495, 150), "right");
+assert.equal(rootEdge(r, 300, 60), "top");
+assert.equal(rootEdge(r, 300, 150), null);
+assert.equal(rootEdge(r, 50, 150), null, "outside the workspace");
+assert.deepEqual(previewRect("left", r), { left: 100, top: 50, width: 200, height: 200 });
+assert.deepEqual(previewRect("bottom", r), { left: 100, top: 150, width: 400, height: 100 });
+assert.deepEqual(previewRect("right", r, true), { left: 380, top: 50, width: 120, height: 200 });
+assert.deepEqual(previewRect("center", r), r);
+assert.deepEqual(splitFor("left"), { dir: "row", first: true });
+assert.deepEqual(splitFor("bottom"), { dir: "col", first: false });
+console.log("dropzone self-check ok");

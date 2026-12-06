@@ -241,6 +241,21 @@ pub fn chats_for(home: &Path, cwds: &[String]) -> HashMap<String, Vec<Chat>> {
     }).collect()
 }
 
+/// One chat of Claude's agents view (for naming open tabs).
+#[derive(Serialize)]
+pub struct Job {
+    pub id: String,     // session id
+    pub attach: String, // the job's folder name (`claude attach <this>`)
+    pub name: String,
+    pub cwd: String,
+    pub state: String,
+}
+
+pub fn jobs_all() -> Vec<Job> {
+    let Some(list) = home().and_then(|h| claude_jobs(&h.join(".claude").join("jobs"))) else { return Vec::new() };
+    list.into_iter().filter_map(|(cwd, c)| Some(Job { attach: c.attach?, id: c.id, name: c.title, cwd, state: c.state.unwrap_or_default() })).collect()
+}
+
 fn home() -> Option<PathBuf> {
     std::env::var("USERPROFILE").ok().map(PathBuf::from)
 }

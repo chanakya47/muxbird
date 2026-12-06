@@ -3,6 +3,32 @@
 All notable changes to Muxbird are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.8.0] — Move things around
+
+### Added
+- The sidebar hides and shows with a button or Ctrl+Shift+B. Hidden, it leaves a narrow strip of workspace squares
+  (or nothing: `sidebar.collapsed`). Drag its edge to resize it; double-click the edge for the default width.
+- Every pane has a tab bar, even with one tab (`tabs.alwaysShow`). Its "+" menu opens a terminal, a shell, a browser,
+  an agent, a split, a layout or a template. Middle-click on the empty bar opens a terminal.
+- Drag a tab to snap it: onto the edge of a pane to split it, onto the outer edge of the window to split the whole
+  workspace, onto the middle of a pane to make it a tab there, onto a workspace in the sidebar to move it. A preview
+  shows where it lands; Esc cancels. Nothing is closed or recreated: shells and pages keep running.
+- Layouts: 2 side by side, 2 stacked, 1 + 2, 2 + 1, 2 × 2, 3 columns, from the "+" menu, the palette, or
+  `mb layout NAME`. Existing tabs are moved in, empty slots get a new terminal, extras stay as tabs.
+- Ctrl+Tab opens a list of recently used tabs across all workspaces (hold Ctrl, press Tab; release to jump; Esc cancels).
+- Themes: Dark, Light, Pink, Orange, Lime, Blue (Settings → Appearance, "Change theme…", `app.theme`). Every colour
+  pair passes WCAG AA; terminal colours you set yourself still win.
+
+### Changed
+- Next / previous workspace moved to Ctrl+PageDown / Ctrl+PageUp (Ctrl+Tab is the tab switcher now).
+
+## [1.7.3] — Chats keep their names
+
+### Fixed
+- A chat opened with `claude attach` (or resumed from a worktree) is named after its entry in Claude Code's agents
+  view in the tab, the chat list and the notifications, instead of "Claude Code". An open chat is no longer also
+  listed under Recent.
+
 ## [1.7.2] — Your chats, and Claude's own numbers
 
 ### Fixed
