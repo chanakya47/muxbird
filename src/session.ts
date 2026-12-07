@@ -10,6 +10,7 @@ import { setSidebar, sidebarMode } from "./sidebarstate";
 import { logError } from "./log";
 import { confirmQuit } from "./closing";
 import { attachDispatches, dispatchesJson } from "./dispatch";
+import { restoreDispatchWindow } from "./dispatchwin";
 import { hideNotice, showNotice } from "./hooksnotice";
 import { SCHEMA_VERSION, capScrollback, layoutToJson, planSnapshot, type SnapshotJson, type SurfaceJson } from "./sessionmodel";
 
@@ -76,6 +77,7 @@ export async function restoreAtStartup(): Promise<boolean> {
     if (!previous.workspaces.length) return false;
     await restoreSnapshot(previous, { trusted: true, selectSaved: true });
     attachDispatches(previous.dispatches);
+    restoreDispatchWindow();
     if (previous.sidebar) setSidebar(previous.sidebar);
     return workspaces.length > 0;
   } catch (e) {

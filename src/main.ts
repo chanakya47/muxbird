@@ -25,6 +25,7 @@ import { announcePaused, onQueueChange, queueBadge, startQueueRunner } from "./q
 import { openWorkspaceChats } from "./palette";
 import { markDirty, restoreAtStartup, startSessionSaving } from "./session";
 import { onDispatchChange, startDispatchWatcher } from "./dispatch";
+import { initDispatchWindow } from "./dispatchwin";
 import { listDays, setActivityResolver } from "./activity";
 import { chatName } from "./panes";
 import { total } from "./usage";
@@ -98,6 +99,7 @@ loadConfig().then(() => {
   announcePaused();
   startQueueRunner();
   startDispatchWatcher();
+  initDispatchWindow();
   onDispatchChange(markDirty);
   void listDays(cfg().agents.activityDays); // also deletes days older than the setting
   await checkClaudeHooks(); // read-only: offers a Fix if the hooks call another exe

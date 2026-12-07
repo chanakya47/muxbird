@@ -15,7 +15,7 @@ export const DISPATCH_AGENTS: { id: string; name: string; models: string[] }[] =
 ];
 
 /** A model name goes into a command line: letters, digits and . _ - [ ] only. */
-export const validModel = (m: string) => m === "" || /^[A-Za-z0-9._\-[\]]{1,60}$/.test(m);
+export const validModel = (m: string) => m === "" || /^[A-Za-z0-9._\-[\]/:]{1,60}$/.test(m);
 
 /** The command typed into the new terminal. `model` empty = the agent's default. Null = unknown agent / bad model. */
 export function launchCommand(agent: string, model: string): string | null {
@@ -23,7 +23,7 @@ export function launchCommand(agent: string, model: string): string | null {
   if (!model) return agent;
   if (agent === "claude") return `claude --model ${model}`;
   if (agent === "codex" || agent === "gemini" || agent === "qwen") return `${agent} -m ${model}`;
-  return agent; // agy / opencode: their plain command (a model typed here is ignored, and the dialog says so)
+  return agent === "opencode" ? `opencode -m ${model}` : `${agent} --model ${model}`; // agy: --model, opencode: -m provider/model (both from their --help)
 }
 
 export type Part = { title: string; instruction: string };
@@ -72,9 +72,57 @@ export function parsePlan(reply: string): Part[] {
 
 export type Mode = "code" | "nocode";
 
+const isRec = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+
+/** The simple box's planner reply: {"plan": "...", "parts": [...]} (or just the array, as the detailed view's Suggest parts returns). */
+export function parsePlanned(reply: string): { plan: string; parts: Part[] } {
+  let text = reply.trim();
+  try {
+    const env = JSON.parse(text);
+    if (isRec(env) && typeof env.result === "string") text = env.result.trim();
+  } catch { /* not an envelope */ }
+  const fence = /```(?:json)?\s*([\s\S]*?)```/.exec(text);
+  if (fence) text = fence[1].trim();
+  const a = text.indexOf("{"), b = text.lastIndexOf("}");
+  if (a >= 0 && b > a) {
+    try {
+      const o: unknown = JSON.parse(text.slice(a, b + 1));
+      if (isRec(o) && Array.isArray(o.parts)) return { plan: typeof o.plan === "string" ? o.plan.replace(/\u0000/g, "").trim().slice(0, 4000) : "", parts: parsePlan(JSON.stringify(o.parts)) };
+    } catch { /* fall through to a bare array */ }
+  }
+  return { plan: "", parts: parsePlan(text) };
+}
+
+/** Code only when the workspace folder ITSELF is a git project with a commit (never a parent repo). */
+export const autoMode = (repoState: string): Mode => (repoState === "ok" ? "code" : "nocode");
+
+export type Chip = { agent: string; model: string };
+
+/** One part per agent chip (the planner makes exactly that many). Parts the user already named win: chips are reused in order. */
+export function assignParts(parts: Part[], chips: Chip[]): { title: string; instruction: string; agent: string; model: string }[] {
+  if (!chips.length) return [];
+  return parts.slice(0, MAX_PARTS).map((p, i) => ({ ...p, ...chips[i % chips.length] }));
+}
+
+/** No planner (offline, quota, bad reply): the goal's own comma/line parts, or null = ask the user for one part per line. */
+export function fallbackParts(box: string): Part[] | null {
+  const g = parseGoalBox(box);
+  return g.parts.length ? g.parts.map((title) => ({ title, instruction: "" })) : null;
+}
+
+/** What the combine stopped on, in plain words: which parts changed the same file(s). */
+export function conflictMessage(files: string[], touched: { title: string; files: string[] }[]): string {
+  if (!files.length) return "Muxbird couldn't combine these parts.";
+  const who = (f: string) => touched.filter((t) => t.files.includes(f)).map((t) => t.title);
+  const shown = files.slice(0, 3).map((f) => { const w = who(f); return w.length > 1 ? `${f} (changed by ${w.join(" and ")})` : f; });
+  return `These parts changed the same file, so Muxbird stopped: ${shown.join(", ")}${files.length > 3 ? ` and ${files.length - 3} more` : ""}. Nothing was overwritten.`;
+}
+
 /** The text pasted into an agent. `target` = the result file (no code) or empty (code: commit on its branch). */
-export function taskText(goal: string, part: Part, others: string[], mode: Mode, target: string): string {
-  const lines = [`Shared goal: ${goal}`, `Your part: ${part.title}`];
+export function taskText(goal: string, part: Part, others: string[], mode: Mode, target: string, plan = ""): string {
+  const lines = [`Shared goal: ${goal}`];
+  if (plan.trim()) lines.push(`Shared plan (all agents use these names):\n${plan.trim()}`);
+  lines.push(`Your part: ${part.title}`);
   if (part.instruction.trim()) lines.push(part.instruction.trim());
   lines.push(`Work only on your part.${others.length ? ` Other agents handle: ${others.join(", ")}.` : ""}`);
   lines.push(mode === "nocode" ? `Write your final result to ${target}` : "Commit your work on your branch when done.");
@@ -116,6 +164,13 @@ export function nextPartState(cur: PartState, sent: boolean, agent: { state: str
   return "working";
 }
 
+/** Is the agent asking the user a folder-trust / login question? (Run 22: Claude and Codex always ask in a fresh worktree; the part must
+ *  say "needs you", never "ready" or "didn't start", and nothing may be pasted into the question.) Looks at the last lines of the screen. */
+export function needsAnswer(screen: string): boolean {
+  const tail = screen.split("\n").slice(-30).join("\n");
+  return /quick safety check|trust this folder|do you trust|trust and continue|yes, i trust|sign in to|log ?in to continue|press enter to (log|sign)/i.test(tail);
+}
+
 type AgentView = { state: string; since: number; source: string };
 /** A Stop hook's "done" can last under 100 ms before a title update replaces it (Claude's prompt suggestion), so a polling
  *  watcher misses it: the first "done" after the task went in is remembered and wins unless the agent is waiting on a prompt. */
@@ -139,9 +194,9 @@ export const pill = (states: PartState[]) => `⇶ ${states.filter((s) => s === "
 
 export type PartJson = {
   title: string; agent: string; model: string; state: PartState; sent: boolean; sentAt: number; startedAt: number; endedAt: number;
-  file?: string; branch?: string; root?: string; base?: string; surface: number; // surface = index in the workspace's surfaces
+  file?: string; branch?: string; root?: string; base?: string; folder?: string; surface: number; // surface = index in the workspace's surfaces
 };
-export type DispatchJson = { id: string; goal: string; slug: string; mode: Mode; workspace: number; parts: PartJson[]; instructions?: string[]; chef?: { agent: string; model: string; part?: PartJson }; announced: boolean };
+export type DispatchJson = { id: string; goal: string; plan?: string; slug: string; mode: Mode; workspace: number; parts: PartJson[]; instructions?: string[]; chef?: { agent: string; model: string; part?: PartJson }; announced: boolean };
 
 const isObj = (x: unknown): x is Record<string, any> => typeof x === "object" && x !== null && !Array.isArray(x);
 const sNum = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : 0);
@@ -153,7 +208,7 @@ function planPart(p: Record<string, any>): PartJson {
     state: (["starting", "ready", "working", "waiting", "probably", "done", "noresult", "failed"] as string[]).includes(p.state) ? p.state : "failed",
     sent: p.sent === true, sentAt: sNum(p.sentAt), startedAt: sNum(p.startedAt), endedAt: sNum(p.endedAt), surface: Math.max(0, Math.trunc(sNum(p.surface))),
     ...(typeof p.file === "string" ? { file: p.file } : {}), ...(typeof p.branch === "string" ? { branch: p.branch } : {}),
-    ...(typeof p.root === "string" ? { root: p.root } : {}), ...(typeof p.base === "string" ? { base: p.base } : {}),
+    ...(typeof p.root === "string" ? { root: p.root } : {}), ...(typeof p.base === "string" ? { base: p.base } : {}), ...(typeof p.folder === "string" ? { folder: p.folder } : {}),
   };
 }
 
@@ -166,6 +221,12 @@ export function planDispatches(x: unknown, workspaces: number): DispatchJson[] {
     if (!parts.length || ws < 0 || ws >= workspaces) return [];
     const chef = isObj(d.chef) && validModel(sStr(d.chef.model)) ? { agent: sStr(d.chef.agent), model: sStr(d.chef.model), ...(isObj(d.chef.part) ? { part: planPart(d.chef.part) } : {}) } : undefined;
     const instructions = Array.isArray(d.instructions) ? d.instructions.slice(0, MAX_PARTS).map((x: unknown) => sStr(x)) : undefined;
-    return [{ id: sStr(d.id, "d"), goal: sStr(d.goal), slug: sStr(d.slug, "goal"), mode: d.mode === "code" ? "code" : "nocode", workspace: ws, parts, ...(instructions ? { instructions } : {}), ...(chef ? { chef } : {}), announced: d.announced === true } satisfies DispatchJson];
+    return [{ id: sStr(d.id, "d"), goal: sStr(d.goal), ...(typeof d.plan === "string" ? { plan: d.plan.slice(0, 4000) } : {}), slug: sStr(d.slug, "goal"), mode: d.mode === "code" ? "code" : "nocode", workspace: ws, parts, ...(instructions ? { instructions } : {}), ...(chef ? { chef } : {}), announced: d.announced === true } satisfies DispatchJson];
   });
 }
+
+/** The page to open after combining: the first index.html among the changed files (it may sit in a sub-folder the plan chose). */
+export const findPage = (files: string[]): string | undefined => files.find((f) => /(^|\/)index\.html$/i.test(f));
+
+/** The k-th try of a dispatch name: the slug itself, then "...-2", "...-3" (kept inside the 20 characters the branch prefix allows). */
+export const uniqueSlug = (slug: string, k: number): string => (k <= 1 ? slug : `${slug.slice(0, 20 - String(k).length - 1).replace(/-$/, "")}-${k}`);

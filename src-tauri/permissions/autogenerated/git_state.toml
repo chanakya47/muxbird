@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-git-state"
+description = "Enables the git_state command without any pre-configured scope."
+commands.allow = ["git_state"]
+
+[[permission]]
+identifier = "deny-git-state"
+description = "Denies the git_state command without any pre-configured scope."
+commands.deny = ["git_state"]

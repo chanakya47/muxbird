@@ -222,6 +222,11 @@ function renderMeta(row: HTMLElement, ws: Workspace) {
       // shortcut: icon is shown as literal text/emoji, no icon set; upgrade if needed
       el.textContent = (p.icon ? `${p.icon} ` : "") + p.text;
       el.title = key;
+      if (key === "dispatch") { // opens the floating Dispatch window (dispatchwin.ts listens)
+        el.title = "Show the Dispatch window";
+        el.style.cursor = "pointer";
+        el.addEventListener("click", (e) => { e.stopPropagation(); document.dispatchEvent(new Event("muxbird-dispatch-window")); });
+      }
       el.style.background = `color-mix(in srgb, ${p.color || "var(--accent)"} 20%, transparent)`;
       return el;
     }),

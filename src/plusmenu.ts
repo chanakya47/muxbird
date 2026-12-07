@@ -11,7 +11,7 @@ import { newFromTemplate } from "./templateui";
 import { newTab, splitAt, type Workspace } from "./workspaces";
 import type { Pane } from "./panes";
 import { logError } from "./log";
-import { openDispatch } from "./dispatch";
+import { openDispatch } from "./dispatchsimple";
 
 const menu = createOverlay("plusmenu", "plus-menu");
 const fail = (what: string) => (e: unknown) => logError(what, e, "warn");

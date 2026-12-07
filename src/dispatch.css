@@ -30,3 +30,36 @@
 .act-time { font-family: "Cascadia Mono", Consolas, monospace; font-size: 11.5px; }
 .act-who { font-weight: 600; } .act-text { color: var(--text); font-style: italic; }
 .act-waiting { color: var(--warn); } .act-done, .act-dispatch-part-done { color: var(--ok); } .act-working, .act-started { color: var(--accent); } .act-closed { color: var(--text-dim); }
+
+/* 1.10.0: simple box + floating Dispatch window */
+.dp-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dp-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: 14px; padding: 2px 4px 2px 6px; }
+.dp-chip select, .dp-chip input { border: none; background: transparent; padding: 3px 2px; }
+.dp-chipx { background: transparent; border: none; color: var(--text-dim); cursor: pointer; padding: 0 4px; }
+.dp-chipx:hover { color: var(--text); }
+.dp-add { border-radius: 14px; min-width: 28px; }
+.dp-offer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+.dp-modelin.error { border-color: var(--bad); }
+.dwin { position: fixed; z-index: 60; width: 380px; max-height: 70vh; overflow-y: auto; background: var(--sidebar-bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5); font-size: 12.5px; }
+.dwin[hidden] { display: none; }
+.dwin.dwin-min { width: auto; overflow: visible; border-radius: 14px; }
+.dwin-pill { background: transparent; border: none; color: var(--text); font: inherit; font-size: 12.5px; padding: 4px 10px; cursor: pointer; }
+.dwin-head { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--border); cursor: move; user-select: none; }
+.dwin-head .dwin-x:first-of-type { margin-left: auto; }
+.dwin-x { background: transparent; border: none; color: var(--text-dim); cursor: pointer; font-size: 14px; padding: 0 5px; }
+.dwin-x:hover { color: var(--text); }
+.dwin-card { padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.dwin-card:last-child { border-bottom: none; }
+.dwin-goal { font-weight: 600; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dwin-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.dwin-line { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; cursor: pointer; flex-wrap: wrap; }
+.dwin-line:hover { background: var(--item-hover); }
+.dwin-name { font-weight: 500; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dwin-btn { padding: 1px 8px; font-size: 12px; white-space: nowrap; flex: none; }
+.dwin-fin { margin-top: 6px; display: flex; flex-direction: column; gap: 5px; }
+.dwin-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+.dwin-msg { border: 1px solid var(--border); border-radius: 6px; padding: 5px 7px; }
+.dwin-ok { color: var(--ok); } .dwin-conflict, .dwin-error { color: var(--warn); } .dwin-info { color: var(--text-dim); }
+.dwin-link { color: var(--accent); cursor: pointer; font-size: 12px; text-decoration: underline; }
+.dwin-details { margin: 0; padding: 5px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; font: 11.5px "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; max-height: 160px; overflow: auto; }
+.dwin-banner { position: absolute; top: 6px; right: 14px; z-index: 5; display: flex; align-items: center; gap: 8px; background: var(--sidebar-bg); color: var(--text); border: 1px solid var(--accent); border-radius: 6px; padding: 4px 8px; font-size: 12.5px; }

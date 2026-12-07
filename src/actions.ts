@@ -8,7 +8,8 @@ const runLayout = (id: string) => { applyLayout(id).catch((e) => logError("layou
 import { toggleSidebar } from "./sidebarstate";
 import { checkForUpdates } from "./updater";
 import { openSpawnForm, reviewCurrent } from "./spawn";
-import { openDispatch, openBoard } from "./dispatch";
+import { openDispatch } from "./dispatchsimple";
+import { toggleDispatchWindow, reviewChanges } from "./dispatchwin";
 import { openActivity } from "./activitypanel";
 import { wantNameFocus } from "./snapshots";
 import { invoke } from "@tauri-apps/api/core";
@@ -78,7 +79,8 @@ export const actions: Action[] = [
   { id: "checkUpdates", title: "Check for updates", defaultKeys: [], run: () => { checkForUpdates(true); } },
   { id: "spawnAgents", title: "Spawn agents on git worktrees…", defaultKeys: [], run: () => { openSpawnForm(); } },
   { id: "dispatch", title: "Dispatch…", defaultKeys: ["ctrl+alt+shift+space"], run: () => { openDispatch(); } },
-  { id: "dispatchBoard", title: "Dispatch board", defaultKeys: [], run: () => openBoard() },
+  { id: "dispatchBoard", title: "Dispatch window", defaultKeys: [], run: () => toggleDispatchWindow() },
+  { id: "reviewChanges", title: "Review changes", defaultKeys: [], run: () => { void reviewChanges(); } },
   { id: "activityLog", title: "Activity", defaultKeys: ["ctrl+alt+shift+y"], run: () => { openActivity(); } },
   { id: "saveSnapshot", title: "Save snapshot…", defaultKeys: [], run: () => { wantNameFocus(); openSettingsScreen("Snapshots"); } },
   { id: "openSnapshot", title: "Open snapshot…", defaultKeys: [], run: () => { openSettingsScreen("Snapshots"); } },

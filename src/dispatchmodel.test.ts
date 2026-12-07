@@ -1,6 +1,6 @@
 // Self-check for dispatchmodel.ts: node src/dispatchmodel.test.ts
 import assert from "node:assert/strict";
-import { allFinished, chefText, chefTarget, dispatchTiles, effectiveAgent, launchCommand, nextPartState, parseGoalBox, parsePlan, pill, planDispatches, summarize, taskText, validModel } from "./dispatchmodel.ts";
+import { allFinished, assignParts, autoMode, chefText, chefTarget, conflictMessage, dispatchTiles, effectiveAgent, findPage, needsAnswer, uniqueSlug, fallbackParts, launchCommand, nextPartState, parseGoalBox, parsePlan, parsePlanned, pill, planDispatches, summarize, taskText, validModel } from "./dispatchmodel.ts";
 
 // the goal box
 assert.deepEqual(parseGoalBox("Study for the exam: maths, science, history, civics"), { goal: "Study for the exam", parts: ["maths", "science", "history", "civics"] });
@@ -24,7 +24,27 @@ assert.equal(parsePlan(JSON.stringify(Array.from({ length: 12 }, (_, i) => ({ ti
 assert.equal(launchCommand("claude", "opus"), "claude --model opus");
 assert.equal(launchCommand("codex", "gpt-5.5"), "codex -m gpt-5.5");
 assert.equal(launchCommand("claude", ""), "claude");
-assert.equal(launchCommand("agy", "x"), "agy");
+assert.equal(launchCommand("agy", "gemini-4-hydrogen-high"), "agy --model gemini-4-hydrogen-high");
+assert.equal(launchCommand("opencode", "opencode/big-pickle"), "opencode -m opencode/big-pickle");
+assert.equal(launchCommand("agy", ""), "agy");
+
+// 29.1: the simple box (planner reply with a shared plan, automatic code/no-code, one part per chip, fallbacks)
+const planned = parsePlanned(JSON.stringify({ result: '```json\n{"plan":"index.html + app.js","parts":[{"title":"Page","instruction":"html"},{"title":"Timer","instruction":"js"}]}\n```' }));
+assert.equal(planned.plan, "index.html + app.js");
+assert.equal(planned.parts.length, 2);
+assert.equal(parsePlanned('[{"title":"A","instruction":""}]').plan, ""); // a bare array still works
+assert.equal(parsePlanned('{"plan":"p","parts":[{"title":"A"}]}').parts[0].title, "A");
+for (const bad of ["", "nothing", '{"plan":"p"}', '{"plan":"p","parts":[]}']) assert.throws(() => parsePlanned(bad), bad);
+assert.equal(autoMode("ok"), "code");
+for (const s of ["none", "parent", "nocommits", ""]) assert.equal(autoMode(s), "nocode", s); // a parent repo is never used
+const chips = [{ agent: "claude", model: "sonnet" }, { agent: "codex", model: "" }];
+assert.deepEqual(assignParts([{ title: "a", instruction: "" }, { title: "b", instruction: "x" }], chips).map((p) => p.agent), ["claude", "codex"]);
+assert.deepEqual(assignParts([{ title: "a", instruction: "" }, { title: "b", instruction: "" }, { title: "c", instruction: "" }], chips).map((p) => p.agent), ["claude", "codex", "claude"]);
+assert.deepEqual(assignParts([{ title: "a", instruction: "" }], []), []);
+assert.deepEqual(fallbackParts("Study: maths, science"), [{ title: "maths", instruction: "" }, { title: "science", instruction: "" }]);
+assert.equal(fallbackParts("Just a goal"), null);
+assert.match(conflictMessage(["a.js", "b.js"], [{ title: "Page", files: ["a.js"] }, { title: "Timer", files: ["a.js", "b.js"] }]), /a\.js \(changed by Page and Timer\), b\.js\. Nothing was overwritten/);
+assert.match(taskText("g", { title: "p", instruction: "" }, [], "code", "", "use app.js"), /^Shared goal: g\nShared plan \(all agents use these names\):\nuse app\.js\nYour part: p\n/);
 for (const m of ["a b", "x;rm", "$(x)", "a&b", "a|b", "`x`", "x\n", "a".repeat(61)]) assert.equal(launchCommand("claude", m), null, m);
 assert.equal(launchCommand("rm", ""), null);
 assert.ok(validModel("claude-opus-4-1") && validModel("sonnet[1m]") && !validModel("a'b"));
@@ -90,3 +110,23 @@ console.log("dispatchmodel self-check: all assertions passed");
   assert.deepEqual(chefTarget("nocode", "x", { file: "/w/dispatch/x/a.md" }), { file: "/w/dispatch/x/FINAL.md" });
   assert.deepEqual(chefTarget("code", "x", { root: "R", base: "main" }), { root: "R", base: "main", branch: "dispatch/x/final" });
 }
+
+
+// Run 22: a trust question on screen = the part needs the user (never "ready" / "didn't start")
+assert.equal(needsAnswer("Quick safety check: Is this a project you created\n> No, exit\n  Yes, I trust this folder and its repository"), true);
+assert.equal(needsAnswer("Trust this folder? Codex can read, edit\n1. Trust and continue"), true);
+assert.equal(needsAnswer("PS D:/x> claude --model sonnet"), false);
+assert.equal(needsAnswer("Do you trust the files in this folder?"), true);
+assert.equal(needsAnswer("trust this folder\n" + "line\n".repeat(40)), false); // scrolled away: not asking any more
+
+// Run 22: Open result finds index.html in a sub-folder
+assert.equal(findPage(["README.md", "pomodoro/index.html", "pomodoro/app.js"]), "pomodoro/index.html");
+assert.equal(findPage(["a/b.html", "src/notindex.html"]), undefined);
+assert.equal(findPage(["Index.HTML"]), "Index.HTML");
+
+// Run 22: the same goal again must not collide with the first dispatch's branches
+assert.equal(uniqueSlug("build-a-one-page-pom", 1), "build-a-one-page-pom");
+assert.equal(uniqueSlug("build-a-one-page-pom", 2), "build-a-one-page-p-2");
+assert.equal(uniqueSlug("build-a-one-page-pom", 12), "build-a-one-page--12".replace("--", "-"));
+assert.ok(uniqueSlug("a-very-long-slug-name-here", 3).length <= 20);
+assert.equal(uniqueSlug("x", 2), "x-2");

@@ -82,7 +82,7 @@ pub fn spawn_prepare(cwd: String, n: usize, prefix: String, base: Option<String>
     let dirty = git_ok(&root, &["status", "--porcelain"])?;
     if !dirty.is_empty() {
         return Err(format!(
-            "{} has uncommitted changes. Commit them, or put them aside with:\n  git stash push -u -m \"before mb spawn\"\n(and later: git stash pop)",
+            "{} has uncommitted changes. Commit them first (git add -A, then git commit), then try again.",
             root.display()
         ));
     }
@@ -90,6 +90,7 @@ pub fn spawn_prepare(cwd: String, n: usize, prefix: String, base: Option<String>
         Some(b) => b,
         None => {
             let cur = git_ok(&root, &["branch", "--show-current"])?;
+            if !git(&root, &["rev-parse", "--verify", "--quiet", "HEAD"])?.ok { return Err("This project has no commits yet. Make the first commit, then try again.".into()); }
             if cur.is_empty() { git_ok(&root, &["rev-parse", "HEAD"])? } else { cur }
         }
     };
@@ -250,7 +251,7 @@ pub fn spawn_merge(root: String, worktree: String, branch: String, base: String,
         return Err(format!("{root} has {} checked out, not {base}. Check out {base} there first (git switch {base}).", if current.is_empty() { "a detached HEAD".into() } else { current }));
     }
     if !git_ok(rootp, &["status", "--porcelain", "--untracked-files=no"])?.is_empty() {
-        return Err(format!("{root} has uncommitted changes; commit or stash them before merging"));
+        return Err(format!("{root} has uncommitted changes; commit them first, then try again"));
     }
     let dirty = !git_ok(wt, &["status", "--porcelain"])?.is_empty();
     let msg_commit = format!("{branch}: work from mb spawn");
@@ -336,6 +337,23 @@ mod tests {
 
     /// The whole flow on a throwaway repo: prepare → change files in both worktrees → diff → merge one → clean up.
     #[test]
+    fn a_repo_without_commits_says_so_and_never_suggests_stash() {
+        if !git_available() {
+            return;
+        }
+        let repo = std::env::temp_dir().join(format!("mbspawn-nocommit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&repo);
+        std::fs::create_dir_all(&repo).unwrap();
+        assert!(git(&repo, &["init", "-q", "-b", "main"]).unwrap().ok);
+        let e = spawn_prepare(repo.display().to_string(), 2, "t".into(), None).unwrap_err();
+        assert!(e.contains("no commits yet") && !e.contains("stash"), "{e}");
+        std::fs::write(repo.join("a.txt"), "x").unwrap(); // untracked changes: the message still never suggests stash
+        let e = spawn_prepare(repo.display().to_string(), 2, "t".into(), None).unwrap_err();
+        assert!(!e.contains("stash"), "{e}");
+        let _ = std::fs::remove_dir_all(&repo);
+    }
+
+    #[test]
     fn spawn_diff_merge_cleanup_on_a_real_repo() {
         if !git_available() {
             return;
@@ -353,7 +371,7 @@ mod tests {
         g(&repo, &["commit", "-q", "-m", "init"]);
         // dirty tree → refused with the stash hint
         std::fs::write(repo.join("scratch.txt"), "x").unwrap();
-        assert!(spawn_prepare(repo.display().to_string(), 2, "t".into(), None).unwrap_err().contains("git stash push -u"));
+        assert!(spawn_prepare(repo.display().to_string(), 2, "t".into(), None).unwrap_err().contains("uncommitted changes"));
         std::fs::remove_file(repo.join("scratch.txt")).unwrap();
         let plan = spawn_prepare(repo.display().to_string(), 2, "t".into(), None).unwrap();
         assert_eq!(plan.base, "main");

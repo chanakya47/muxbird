@@ -5,7 +5,7 @@ import "./dispatch.css";
 import { allPanes, allSurfaces, type TerminalSurface } from "./panes";
 import { cfg } from "./configmodel";
 import {
-  activeWorkspace, createWorkspace, currentSurface, equalizeWorkspace, focusSurface, locateSurface, newTab, notify, renameSurface, setAgentDoneHook,
+  activeWorkspace, createWorkspace, currentSurface, equalizeWorkspace, locateSurface, newTab, notify, renameSurface, setAgentDoneHook,
   setStatus, clearStatus, splitAt, whenReady, workspaces, type Workspace,
 } from "./workspaces";
 import { applyLayout } from "./layouts";
@@ -14,24 +14,29 @@ import { createOverlay, button, h } from "./overlay";
 import { logError } from "./log";
 import { send as pasteAndEnter } from "./queuerunner";
 import { record } from "./activity";
+import { modelSelect } from "./agentmodels";
 import { countdown, currentWindow } from "./usagehist";
 import {
-  DISPATCH_AGENTS, FINAL_STATES, MAX_PARTS, allFinished, chefText, chefTarget, effectiveAgent, dispatchTiles, launchCommand, nextPartState, parseGoalBox, parsePlan, pill,
+  DISPATCH_AGENTS, FINAL_STATES, MAX_PARTS, allFinished, chefText, chefTarget, effectiveAgent, needsAnswer, uniqueSlug, dispatchTiles, launchCommand, nextPartState, parseGoalBox, parsePlan, pill,
   planDispatches, summarize, taskText, validModel, type DispatchJson, type Mode, type PartJson, type PartState,
 } from "./dispatchmodel";
 
 export type DispatchSpec = {
   goal: string; parts: { title: string; instruction: string; agent: string; model: string }[]; mode: Mode;
-  layout: string; newWorkspace: boolean; chef?: { agent: string; model: string }; cwd: string;
+  layout: string; newWorkspace: boolean; chef?: { agent: string; model: string }; cwd: string; plan?: string;
 };
 
-type Live = { d: DispatchJson; wsId: string; surfaces: string[]; chefSurface?: string; sawReady: Map<string, number>; restored?: boolean };
+export type Live = { d: DispatchJson; wsId: string; surfaces: string[]; chefSurface?: string; sawReady: Map<string, number>; asking: Set<string>; restored?: boolean };
 const live: Live[] = [];
+export const liveDispatches = (): readonly Live[] => live;
+let onStarted: (lv: Live) => void = () => {};
+export const onDispatchStarted = (fn: (lv: Live) => void) => { onStarted = fn; };
 const START_TIMEOUT = 60_000, LATE_LIMIT = 10 * 60_000;
-let onChange = () => {};
-export const onDispatchChange = (fn: () => void) => { onChange = fn; };
+const listeners: (() => void)[] = [];
+const onChange = () => listeners.forEach((f) => { try { f(); } catch (e) { logError("dispatch change", e, "warn"); } });
+export const onDispatchChange = (fn: () => void) => { listeners.push(fn); };
 
-const terminalOf = (id: string | undefined): TerminalSurface | null => {
+export const terminalOf = (id: string | undefined): TerminalSurface | null => {
   const s = id ? locateSurface(id)?.surface : undefined;
   return s && s.kind === "terminal" ? s : null;
 };
@@ -64,14 +69,25 @@ export async function startDispatch(spec: DispatchSpec): Promise<string> {
   checkSpec(spec);
   const claudeHooked = await agentHooked("claude");
   const n = spec.parts.length;
-  const slug = await invoke<string>("dispatch_slug", { goal: spec.goal });
+  let slug = await invoke<string>("dispatch_slug", { goal: spec.goal });
   const titles = spec.parts.map((p) => p.title.trim());
   let folders: string[] = titles.map(() => spec.cwd);
   let files: string[] = [];
   let branches: string[] = [], root = "", base = "";
   if (spec.mode === "code") { // reuses mb spawn's refusals: not a git repo, uncommitted changes, existing branch
     if (!(await invoke<boolean>("git_available"))) throw new Error("git isn't installed (or not on PATH)");
-    const plan = await invoke<{ root: string; base: string; worktrees: { path: string; branch: string }[] }>("spawn_prepare", { cwd: spec.cwd, n, prefix: `dispatch-${slug.slice(0, 20).replace(/-$/, "")}`, base: null });
+    const rs = await invoke<{ state: string }>("git_state", { cwd: spec.cwd });
+    if (rs.state === "parent") throw new Error("This folder isn't its own project (it sits inside another one, which Muxbird won't touch). Make this folder a project, or choose no code.");
+    if (rs.state === "nocommits") throw new Error("This project has nothing saved in it yet. Save a first version first.");
+    if (rs.state !== "ok") throw new Error("This folder isn't a project yet. Make it one, or choose no code.");
+    // the same goal twice (or one that slugs the same) must not fail with a git message: try goal, goal-2, goal-3 ...
+    const first = slug;
+    let plan: { root: string; base: string; worktrees: { path: string; branch: string }[] } | null = null;
+    for (let k = 1; !plan; k++) {
+      slug = uniqueSlug(first, k);
+      try { plan = await invoke("spawn_prepare", { cwd: spec.cwd, n, prefix: `dispatch-${slug.slice(0, 20).replace(/-$/, "")}`, base: null }); }
+      catch (e) { if (k >= 20 || !/already exists/.test(e instanceof Error ? e.message : String(e))) throw e; }
+    }
     folders = plan.worktrees.map((w) => w.path); branches = plan.worktrees.map((w) => w.branch); root = plan.root; base = plan.base;
   } else files = await invoke<string[]>("dispatch_files", { cwd: spec.cwd, slug, parts: titles });
 
@@ -85,15 +101,15 @@ export async function startDispatch(spec: DispatchSpec): Promise<string> {
   const sfs = panes.map((p) => p.surfaces[0]);
   const now = Date.now();
   const d: DispatchJson = {
-    id: crypto.randomUUID(), goal: spec.goal.trim(), slug, mode: spec.mode, workspace: workspaces.indexOf(ws), announced: false,
+    id: crypto.randomUUID(), goal: spec.goal.trim(), ...(spec.plan?.trim() ? { plan: spec.plan.trim() } : {}), slug, mode: spec.mode, workspace: workspaces.indexOf(ws), announced: false,
     parts: spec.parts.map((p, i): PartJson => ({
       title: titles[i], agent: p.agent, model: p.model, state: initialState(p.agent, claudeHooked), sent: false, sentAt: 0, startedAt: now, endedAt: 0, surface: 0,
-      ...(spec.mode === "nocode" ? { file: files[i] } : { branch: branches[i], root, base }),
+      ...(spec.mode === "nocode" ? { file: files[i] } : { branch: branches[i], root, base, folder: folders[i] }),
     })),
     instructions: spec.parts.map((p) => p.instruction),
     ...(spec.chef ? { chef: { agent: spec.chef.agent, model: spec.chef.model } } : {}),
   };
-  const lv: Live = { d, wsId: ws.id, surfaces: sfs.map((s) => s.id), sawReady: new Map() };
+  const lv: Live = { d, wsId: ws.id, surfaces: sfs.map((s) => s.id), sawReady: new Map(), asking: new Set() };
   live.push(lv);
   sfs.forEach((s, i) => renameSurface(s.id, titles[i]));
   if (spec.mode === "code") await newTab(ws, panes[0], { kind: "diff", diff: { root, base, prefix: `dispatch-${slug.slice(0, 20).replace(/-$/, "")}`, worktrees: folders.map((path, i) => ({ path, branch: branches[i] })) }, background: true });
@@ -104,6 +120,7 @@ export async function startDispatch(spec: DispatchSpec): Promise<string> {
     record("dispatch-part-start", s.id, `${d.parts[i].title} (${spec.parts[i].agent})`);
   }));
   onChange();
+  onStarted(lv);
   return d.id;
 }
 
@@ -121,13 +138,23 @@ function ready(s: TerminalSurface, agent: string, seen: Map<string, number>, key
   return Date.now() - seen.get(key)! > 1500;
 }
 
-const jobsOf = (lv: Live): PartJson[] => [...lv.d.parts, ...(lv.d.chef?.part ? [lv.d.chef.part] : [])];
+/** The last lines on screen of a terminal pane (what the user would read). */
+export function screenOf(s: TerminalSurface): string {
+  const buf = s.handle?.term.buffer.active;
+  if (!buf) return "";
+  const out: string[] = [];
+  for (let y = buf.length - 1; y >= 0 && out.length < 40; y--) out.unshift(buf.getLine(y)?.translateToString(true).trimEnd() ?? "");
+  return out.join("\n");
+}
+
+export const jobsOf = (lv: Live): PartJson[] => [...lv.d.parts, ...(lv.d.chef?.part ? [lv.d.chef.part] : [])];
 
 function taskFor(lv: Live, i: number): string {
   const { d } = lv;
   if (i >= d.parts.length) return chefText(d.goal, d.mode, d.parts.map((x) => ({ title: x.title, where: resultWhere(x), ok: x.state === "done" })), d.slug);
   const p = d.parts[i];
-  return taskText(d.goal, { title: p.title, instruction: d.instructions?.[i] ?? "" }, d.parts.filter((_, j) => j !== i).map((x) => x.title), d.mode, p.file ?? "");
+  const who = (x: PartJson) => `${x.title} (${DISPATCH_AGENTS.find((a) => a.id === x.agent)?.name ?? x.agent})`;
+  return taskText(d.goal, { title: p.title, instruction: d.instructions?.[i] ?? "" }, d.parts.filter((_, j) => j !== i).map(who), d.mode, p.file ?? "", d.plan ?? "");
 }
 
 /** The user's "Send task" click (or "Send all"): only parts that are ready and not sent yet. */
@@ -156,6 +183,13 @@ async function sendTask(p: PartJson, s: TerminalSurface, text: string) {
   onChange();
 }
 
+/** "Let an agent combine them" / "Combine into one summary": the head chef, started by the user's click (Claude if it's the first part's agent, else that agent). */
+export async function requestChef(lv: Live) {
+  if (lv.d.chef) return;
+  lv.d.chef = { agent: lv.d.parts[0].agent, model: lv.d.parts[0].model };
+  await startChef(lv);
+}
+
 async function startChef(lv: Live) {
   const { d } = lv;
   if (!d.chef || d.chef.part) return;
@@ -174,7 +208,7 @@ async function startChef(lv: Live) {
   onChange();
 }
 
-const resultWhere = (p: PartJson) => p.file ?? p.branch ?? "";
+export const resultWhere = (p: PartJson) => p.file ?? p.branch ?? "";
 
 function tick() {
   // a dispatch whose workspace was closed leaves the board (run 20: it stayed forever)
@@ -190,6 +224,9 @@ function tick() {
       if (!s || s.exited) { if (!FINAL_STATES.includes(p.state) && !p.sent) { p.state = "failed"; p.endedAt = now; onChange(); } return; }
       if (!p.sent) {
         const key = `${isChef ? "chef" : i}`;
+        const ask = needsAnswer(screenOf(s));
+        if (ask !== lv.asking.has(key)) { if (ask) lv.asking.add(key); else lv.asking.delete(key); onChange(); }
+        if (ask) { if (p.state === "failed") { p.state = "starting"; p.endedAt = 0; onChange(); } return; } // the user must answer it: no paste, no time-out
         if (p.state === "ready") return; // manual part: waits for the user's Send task, never times out
         if (!lv.restored && ready(s, p.agent, lv.sawReady, key) && now - p.startedAt < LATE_LIMIT && (p.state === "starting" || p.state === "failed")) {
           p.state = "starting";
@@ -252,7 +289,7 @@ export function attachDispatches(saved: unknown) {
   for (const d of planDispatches(saved, workspaces.length)) {
     const ws = workspaces[d.workspace];
     const order = allSurfaces(ws.root).map((s) => s.id);
-    const lv: Live = { d, wsId: ws.id, surfaces: d.parts.map((p) => order[p.surface] ?? ""), sawReady: new Map() };
+    const lv: Live = { d, wsId: ws.id, surfaces: d.parts.map((p) => order[p.surface] ?? ""), sawReady: new Map(), asking: new Set() };
     if (d.chef?.part) lv.chefSurface = order[d.chef.part.surface];
     // a part that never got its task can't be started after a restart (nothing is re-sent automatically)
     for (const p of d.parts) if (!p.sent && !FINAL_STATES.includes(p.state)) { p.state = "failed"; p.endedAt = Date.now(); }
@@ -274,10 +311,20 @@ const LAST = "muxbird.dispatch.last"; // the agent + model last used for each pa
 const lastPick = (i: number): { agent: string; model: string } => { try { return JSON.parse(localStorage.getItem(LAST) ?? "[]")[i] ?? { agent: "claude", model: "" }; } catch { return { agent: "claude", model: "" }; } };
 const savePicks = () => { try { localStorage.setItem(LAST, JSON.stringify(draft.parts.map((p) => ({ agent: p.agent, model: p.model })))); } catch { /* storage full or blocked */ } };
 
-export async function openDispatch() {
-  installed = await invoke<string[]>("agents_on_path", { names: DISPATCH_AGENTS.map((a) => a.id) }).catch(() => []);
+export const installedAgents = () => invoke<string[]>("agents_on_path", { names: DISPATCH_AGENTS.map((a) => a.id) }).catch(() => [] as string[]);
+
+/** The folder the agents should work in: the current terminal's folder (or the Review tab's project, or the default folder). */
+export function currentCwd(): string {
+  const ws = activeWorkspace();
+  const cur = ws ? currentSurface(ws) : undefined;
+  return (cur?.kind === "terminal" ? cur.cwd : cur?.kind === "diff" ? cur.root : cfg().app.defaultWorkspacePath ?? "") ?? "";
+}
+
+/** The detailed view (parts, per-part models, code / no code, layout, head chef). `box` pre-fills the goal; `mode` the code choice. */
+export async function openCustomize(box = "", mode: Mode | "" = "") {
+  installed = await installedAgents();
   step = 1; note = ""; planning = false;
-  draft = { ...draft, goal: "", parts: [], mode: "", box: "" };
+  draft = { ...draft, goal: "", parts: [], mode, box };
   panel.open();
   render();
 }
@@ -387,23 +434,6 @@ function partsStep(): HTMLElement {
 }
 const root = () => panel.el;
 
-function modelPicker(agent: string, value: string, set: (v: string) => void, label: string): HTMLElement {
-  const meta = DISPATCH_AGENTS.find((a) => a.id === agent);
-  const wrap = el("span", "dp-modelwrap");
-  const input = el("input", "dp-modelin");
-  input.value = value;
-  input.placeholder = meta?.models.length ? "default" : agent === "agy" || agent === "opencode" ? "(its default)" : "default";
-  input.disabled = agent === "agy" || agent === "opencode";
-  const id = `dpm-${Math.random().toString(36).slice(2)}`;
-  input.setAttribute("list", id);
-  input.setAttribute("aria-label", label);
-  const dl = document.createElement("datalist");
-  dl.id = id;
-  for (const m of meta?.models ?? []) dl.append(new Option(m, m));
-  input.addEventListener("input", () => set(input.value.trim()));
-  wrap.append(input, dl);
-  return wrap;
-}
 
 function agentPicker(value: string, set: (v: string) => void, label: string): HTMLSelectElement {
   const sel = el("select", "dp-agent");
@@ -422,7 +452,7 @@ function assignStep(): HTMLElement {
     const row = el("div", "dp-part");
     row.append(el("span", "dp-name", p.title),
       agentPicker(p.agent, (v) => { p.agent = v; p.model = ""; render(); }, `${p.title}: agent`),
-      modelPicker(p.agent, p.model, (v) => { p.model = v; }, `${p.title}: model`));
+      modelSelect(p.agent, p.model, (v) => { p.model = v; }, `${p.title}: model`));
     rows.append(row);
     void i;
   });
@@ -430,7 +460,7 @@ function assignStep(): HTMLElement {
   // code or no code: required, no default
   const mode = el("div", "dp-mode");
   mode.append(el("b", "", "Does this change code? "));
-  for (const [v, t] of [["code", "Code: each part gets its own git worktree + branch"], ["nocode", "No code: all share this folder; each writes dispatch/<goal>/<part>.md"]] as const) {
+  for (const [v, t] of [["code", "Code: each part gets its own copy (a git worktree + branch)"], ["nocode", "No code: all share this folder; each writes dispatch/<goal>/<part>.md"]] as const) {
     const lab = el("label", "dp-radio");
     const r = el("input");
     r.type = "radio"; r.name = "dp-mode"; r.checked = draft.mode === v;
@@ -454,7 +484,7 @@ function assignStep(): HTMLElement {
   chefBox.addEventListener("change", () => { draft.chef = chefBox.checked; render(); });
   chef.append(chefBox, document.createTextNode(" head chef: when all parts are done, start"));
   opts.append(lay, nw, chef);
-  if (draft.chef) opts.append(agentPicker(draft.chefAgent, (v) => { draft.chefAgent = v; draft.chefModel = ""; render(); }, "Head chef agent"), modelPicker(draft.chefAgent, draft.chefModel, (v) => { draft.chefModel = v; }, "Head chef model"));
+  if (draft.chef) opts.append(agentPicker(draft.chefAgent, (v) => { draft.chefAgent = v; draft.chefModel = ""; render(); }, "Head chef agent"), modelSelect(draft.chefAgent, draft.chefModel, (v) => { draft.chefModel = v; }, "Head chef model"));
   box.append(opts);
   const warn = el("div", "dp-warn", `This starts ${draft.parts.length} agent${draft.parts.length > 1 ? "s" : ""} at once. Each uses its own plan/quota, so expect about ${draft.parts.length}× the usage of one chat.`);
   box.append(warn);
@@ -471,18 +501,15 @@ function assignStep(): HTMLElement {
     row.append(b);
     warn.append(row);
   });
-  if (draft.parts.some((p) => p.agent !== "claude")) warn.append(el("div", "set-dim", "Other agents are started for you but never pasted into automatically (a trust or login prompt could take it): click \"Send task\" on the board when each shows its prompt."));
+  if (draft.parts.some((p) => p.agent !== "claude")) warn.append(el("div", "set-dim", "Other agents are started for you but never pasted into automatically (a trust or login prompt could take it): click \"Send task\" in the Dispatch window when each shows its prompt."));
   if (draft.parts.some((p) => p.agent === "claude")) void claudeWindow().then((t) => { if (t && warn.isConnected) warn.append(el("div", "", t)); });
   const foot = el("div", "dp-foot");
   const go = button("Start", async () => {
     if (!draft.mode) { note = "Choose Code or No code first."; return render(); }
     go.disabled = true; note = "starting…"; box.querySelector(".dp-note")!.textContent = note;
     try {
-      const ws = activeWorkspace();
-      const cur = ws ? currentSurface(ws) : undefined;
-      const cwd = cur?.kind === "terminal" ? cur.cwd : cur?.kind === "diff" ? cur.root : cfg().app.defaultWorkspacePath ?? "";
       savePicks();
-      await startDispatch({ goal: draft.goal, parts: draft.parts, mode: draft.mode, layout: draft.layout, newWorkspace: draft.newWorkspace, cwd: cwd ?? "", ...(draft.chef ? { chef: { agent: draft.chefAgent, model: draft.chefModel } } : {}) });
+      await startDispatch({ goal: draft.goal, parts: draft.parts, mode: draft.mode, layout: draft.layout, newWorkspace: draft.newWorkspace, cwd: currentCwd(), ...(draft.chef ? { chef: { agent: draft.chefAgent, model: draft.chefModel } } : {}) });
       panel.close(false);
     } catch (e) { note = String(e instanceof Error ? e.message : e); go.disabled = false; box.querySelector(".dp-note")!.textContent = note; box.querySelector(".dp-note")!.classList.add("error"); }
   });
@@ -493,7 +520,7 @@ function assignStep(): HTMLElement {
 }
 
 /** "Your current Claude 5-hour window has used N tokens" from the usage reader, if it can be had quickly. */
-async function claudeWindow(): Promise<string> {
+export async function claudeWindow(): Promise<string> {
   try {
     const hist = await invoke<{ rows: Parameters<typeof currentWindow>[0] }>("usage_history");
     const w = currentWindow(hist.rows.filter((r) => r.kind === "claude"), Date.now());
@@ -505,12 +532,10 @@ async function claudeWindow(): Promise<string> {
 
 // --- the board ----------------------------------------------------------------------------------------------------
 
-const board = createOverlay("dispatch-board", "dispatchpanel", () => clearInterval(boardTimer));
-let boardTimer: number | undefined;
-const LABEL: Record<PartState, string> = { starting: "starting", ready: "ready to send", working: "working", waiting: "waiting for you", probably: "probably done", done: "done", noresult: "finished without a result", failed: "didn't start" };
+export const LABEL: Record<PartState, string> = { starting: "starting", ready: "ready to send", working: "working", waiting: "needs you", probably: "probably done", done: "done", noresult: "finished without a result", failed: "didn't start" };
 
 /** "Mark done" on a probably-done part: the user confirms; the result file / commit decides done vs without a result. */
-async function markDone(lv: Live, i: number) {
+export async function markDone(lv: Live, i: number) {
   const p = jobsOf(lv)[i];
   if (!p || p.state !== "probably") return;
   const has = await invoke<boolean>("dispatch_result", { file: p.file ?? null, root: p.root ?? null, branch: p.branch ?? null, base: p.base ?? null }).catch(() => false);
@@ -519,45 +544,8 @@ async function markDone(lv: Live, i: number) {
   record(has ? "dispatch-part-done" : "dispatch-part-noresult", lv.surfaces[i] ?? lv.chefSurface ?? "", p.title);
   onChange();
 }
-const mins = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`; };
+export const mins = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`; };
 
-export function openBoard() {
-  board.open();
-  drawBoard();
-  clearInterval(boardTimer); // opened twice must not leave the first timer running
-  boardTimer = window.setInterval(() => { if (!(document.activeElement instanceof HTMLInputElement)) drawBoard(); }, 1000);
-}
-
-function drawBoard() {
-  const r = board.el;
-  r.replaceChildren();
-  const top = el("div", "dp-head");
-  top.append(el("b", "", "Dispatch board"), button("×", () => board.close(), "set-close"));
-  r.append(top);
-  if (!live.length) r.append(el("div", "dp-note", "No dispatches yet. Start one with Ctrl+Alt+Shift+Space."));
-  for (const lv of live) {
-    const { d } = lv;
-    const card = el("div", "dp-card");
-    card.append(el("div", "dp-cardhead", `${d.goal} — ${pill(d.parts.map((p) => p.state))}${d.chef ? ` · head chef: ${d.chef.part ? LABEL[d.chef.part.state] : "after all parts"}` : ""}`));
-    const jobs = [...d.parts.map((p, i) => ({ p, sid: lv.surfaces[i] })), ...(d.chef?.part ? [{ p: d.chef.part, sid: lv.chefSurface ?? "" }] : [])];
-    if (jobsOf(lv).some((p) => p.state === "ready")) card.append(button("Send all", () => { sendReady(lv); drawBoard(); }));
-    for (const [ji, { p, sid }] of jobs.entries()) {
-      const row = el("div", "dp-brow");
-      const s = terminalOf(sid);
-      const state = s && !FINAL_STATES.includes(p.state) && s.agent?.state === "waiting" && p.sent ? "waiting" : p.state;
-      const t = mins((p.endedAt || Date.now()) - p.startedAt);
-      row.append(el("span", "dp-name", p.title), el("span", "set-dim", `${p.agent}${p.model ? `:${p.model}` : ""}`), el("span", `dp-state dp-${state}`, LABEL[state]), el("span", "set-dim", t), el("span", "set-dim dp-where", resultWhere(p)));
-      const jump = button("Jump", () => { board.close(false); focusSurface(sid); });
-      jump.disabled = !s;
-      if (p.state === "ready") row.append(button("Send task", () => { sendReady(lv, ji); drawBoard(); }));
-      if (p.state === "probably") row.append(button("Mark done", () => { void markDone(lv, ji); }));
-      row.append(jump);
-      card.append(row);
-    }
-    if (d.announced) card.append(el("div", "set-dim", `Finished: ${summarize(d.parts.map((p) => p.state))}`));
-    r.append(card);
-  }
-}
 
 // --- CLI -------------------------------------------------------------------------------------------------------------
 

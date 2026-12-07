@@ -343,6 +343,12 @@ pub fn run() {
             records::dispatch_result,
             records::dispatch_plan,
             records::dispatch_plan_cancel,
+            records::git_state,
+            records::git_make_repo,
+            records::git_changed_files,
+            records::git_merge_abort,
+            records::agent_models,
+            records::open_path,
         ])
         .on_window_event(|window, event| {
             // closing the window: let the frontend save the session first (it calls app_quit), 2s at most

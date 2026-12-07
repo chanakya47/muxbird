@@ -3,6 +3,40 @@
 All notable changes to Muxbird are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.10.0] — Simple Dispatch
+
+### Added
+- **A simpler Dispatch**: the shortcut, the "+" menu and the palette now open one small box: describe what you want, pick
+  the agents (chips with their own model list, 1 to 8, remembered), press Start. A cheap planner (Claude Haiku, then Sonnet,
+  then just your own comma/line parts) splits the goal into one part per agent and writes a short shared plan that every
+  agent receives, so file and element names match. A one-glance preview ("part → agent", Edit, Go) comes before anything
+  starts. Code or no code is chosen for you (code only when the folder itself is a Git project with a commit). "Customize"
+  opens the detailed view of 1.9.0.
+- **A floating Dispatch window** replaces the board: one line per part (starting, ready, working, needs you, done, probably
+  done, didn't start), click a line to jump to its pane, "Send task" in the window and as a banner in the pane for agents
+  that aren't auto-sent, "Combine selected" for finished parts (stops at the first clash, says which parts changed the same
+  file, "Open the file" and "Undo this combine", never resolves anything), "Open result", an optional summary agent. It
+  minimises to a `⇶ 2/3` pill, remembers where you left it and comes back after a restart. "Review changes" (palette)
+  reopens the review tab.
+- **Real model lists**: Claude (aliases and your settings), Codex (its model cache and config), Antigravity (`agy models`) and
+  OpenCode (`opencode models`, including the free ones), cached for 24 hours; "other…" still takes any name. Chosen models
+  are passed with each agent's own flag (`--model` for Claude and Antigravity, `-m` for Codex and OpenCode).
+
+### Fixed
+- A folder without its own Git project no longer uses a parent project that happens to contain it, and nothing ever suggests
+  stashing. The preview offers "Make this folder a project" (shows the commands) or runs without code.
+- "no branch or commit called main" in a project with nothing saved in it yet is now a plain sentence, with a
+  "Save a first version" button (its tooltip shows the Git commands it runs).
+- A part whose agent is asking "Do you trust this folder?" (Claude and Codex do in every new copy) now says "needs you"
+  instead of "ready" or "didn't start", and Muxbird never offers to paste into that question.
+- "Combine selected" is there as soon as one part is done (it used to wait for every part), "Open result" finds `index.html`
+  in a sub-folder and folds the window into its pill so the page isn't hidden behind it.
+- Starting the same goal twice no longer fails with a Git message (the copies are named `…-2`, `…-3`), and the box starts
+  empty after Start. With no connection the planner gives up after a minute (it was four).
+- "Open the file" on a conflict never runs a program or script from the project: those are only shown in Explorer. Making a
+  folder a project is refused for folders with over 20,000 files and no longer freezes the window.
+- Model lists: OpenCode's list no longer includes embedding, speech and image models; "Opus" is capitalised.
+
 ## [1.9.0] — Split a goal across agents
 
 ### Added

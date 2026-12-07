@@ -223,11 +223,21 @@ static PLANNER_PID: Mutex<Option<u32>> = Mutex::new(None);
 
 pub const PLAN_INSTRUCTION: &str = "Split this goal into 2 to 8 independent parts that can be done in parallel by separate agents. Reply with ONLY a JSON array of objects {\"title\": \"...\", \"instruction\": \"...\"}, no other text.\n\nGoal: ";
 
+/// The simple Dispatch box's planner prompt: exactly `n` parts and a short shared plan every agent gets.
+pub fn plan_prompt(goal: &str, n: usize, parts: &[String]) -> String {
+    let keep = if parts.is_empty() { String::new() } else { format!("The user already named the parts; keep them as they are (same order): {}.\n", parts.join(" | ")) };
+    format!("Several coding agents will work on this goal at the same time, each on its own part. Split the goal into exactly {n} part{} that can be done in parallel.\n{keep}Also write a short shared plan every agent will read: the file names, element ids, function names and interfaces the parts must agree on, and who does what. Plain words, no more than 12 lines.\nReply with ONLY a JSON object, no other text: {{\"plan\": \"...\", \"parts\": [{{\"title\": \"2-5 words\", \"instruction\": \"what this agent does\"}}]}}\n\nGoal: {goal}", if n == 1 { "" } else { "s" })
+}
+
 /// "Suggest parts": a hidden one-shot `claude -p` with no tools (`--tools ""`), the goal on stdin. Returns Claude's
-/// reply text; the frontend parses and validates it. Cancel with `dispatch_plan_cancel`; 120 s at most.
+/// reply text; the frontend parses and validates it. Cancel with `dispatch_plan_cancel`; 60 s at most.
 #[tauri::command]
-pub async fn dispatch_plan(goal: String, model: String) -> Result<String, String> {
+pub async fn dispatch_plan(goal: String, model: String, n: Option<usize>, parts: Option<Vec<String>>) -> Result<String, String> {
     if goal.trim().is_empty() || goal.len() > 8000 { return Err("the goal is empty or too long".into()); }
+    let prompt = match n.filter(|n| (1..=8).contains(n)) {
+        None => format!("{PLAN_INSTRUCTION}{goal}"),
+        Some(n) => plan_prompt(&goal, n, &parts.unwrap_or_default()),
+    };
     if !model.chars().all(|c| c.is_ascii_alphanumeric() || "-._[]".contains(c)) || model.len() > 60 { return Err("bad model name".into()); }
     tauri::async_runtime::spawn_blocking(move || {
         PLANNER_CANCEL.store(false, Ordering::SeqCst);
@@ -237,7 +247,7 @@ pub async fn dispatch_plan(goal: String, model: String) -> Result<String, String
         if !model.is_empty() { cmd.args(["--model", &model]); }
         let mut child = cmd.spawn().map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { "Claude Code isn't installed (or not on PATH)".to_string() } else { e.to_string() })?;
         *PLANNER_PID.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(child.id());
-        if let Some(mut si) = child.stdin.take() { let _ = si.write_all(format!("{PLAN_INSTRUCTION}{goal}").as_bytes()); }
+        if let Some(mut si) = child.stdin.take() { let _ = si.write_all(prompt.as_bytes()); }
         let mut out = child.stdout.take().ok_or("no output")?;
         let mut err = child.stderr.take().ok_or("no output")?;
         let (o, e) = (std::thread::spawn(move || { let mut s = String::new(); let _ = std::io::Read::read_to_string(&mut out, &mut s); s }),
@@ -245,14 +255,14 @@ pub async fn dispatch_plan(goal: String, model: String) -> Result<String, String
         let start = std::time::Instant::now();
         let status = loop {
             if let Some(s) = child.try_wait().map_err(|e| e.to_string())? { break Some(s); }
-            if PLANNER_CANCEL.load(Ordering::SeqCst) || start.elapsed().as_secs() > 120 { let _ = child.kill(); let _ = child.wait(); break None; }
+            if PLANNER_CANCEL.load(Ordering::SeqCst) || start.elapsed().as_secs() > 60 { let _ = child.kill(); let _ = child.wait(); break None; }
             std::thread::sleep(std::time::Duration::from_millis(100));
         };
         *PLANNER_PID.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         let (o, e) = (o.join().unwrap_or_default(), e.join().unwrap_or_default());
         match status {
             None if PLANNER_CANCEL.load(Ordering::SeqCst) => Err("cancelled".into()),
-            None => Err("the planner took longer than 2 minutes".into()),
+            None => Err("the planner took longer than a minute".into()),
             Some(s) if s.success() => Ok(o),
             Some(_) => Err(format!("the planner failed: {}", e.trim().chars().take(300).collect::<String>())),
         }
@@ -264,9 +274,221 @@ pub fn dispatch_plan_cancel() {
     PLANNER_CANCEL.store(true, Ordering::SeqCst);
 }
 
+// ------------------------------------------------------------------------------------------------ 1.10.0: repo state, combine, model lists
+
+fn run_git(dir: &Path, args: &[&str]) -> Option<(bool, String, String)> {
+    let o = Command::new("git").arg("-C").arg(dir).args(args).env("GIT_TERMINAL_PROMPT", "0").creation_flags(NO_WINDOW).output().ok()?;
+    Some((o.status.success(), String::from_utf8_lossy(&o.stdout).trim_end().to_string(), String::from_utf8_lossy(&o.stderr).trim().to_string()))
+}
+
+/// "ok" = the folder itself is a git repo with a commit; "nocommits" = its own repo, nothing committed yet; "parent" = the folder
+/// is inside some other repo (never used: 1.9.0 found a folder above the workspace this way); "none" = no repo at all.
+pub fn classify_repo(cwd: &str, top: Option<&str>, has_commit: bool) -> &'static str {
+    let norm = |p: &str| p.trim_start_matches(r"\\?\").replace('/', "\\").trim_end_matches('\\').to_ascii_lowercase();
+    match top {
+        None => "none",
+        Some(t) if norm(t) != norm(cwd) => "parent",
+        Some(_) if !has_commit => "nocommits",
+        Some(_) => "ok",
+    }
+}
+
+#[derive(Serialize)]
+pub struct RepoState { pub state: String, pub root: String }
+
+#[tauri::command]
+pub fn git_state(cwd: String) -> RepoState {
+    let dir = Path::new(&cwd);
+    let canon = |p: &str| fs::canonicalize(p.replace('/', "\\")).map(|p| p.display().to_string()).unwrap_or_else(|_| p.to_string());
+    let top = run_git(dir, &["rev-parse", "--show-toplevel"]).filter(|r| r.0).map(|r| canon(&r.1));
+    let has_commit = run_git(dir, &["rev-parse", "--verify", "--quiet", "HEAD"]).is_some_and(|r| r.0);
+    RepoState { state: classify_repo(&canon(&cwd), top.as_deref(), has_commit).into(), root: top.unwrap_or_default() }
+}
+
+/// "Make this folder a git project" / "Make the first commit": `git init` (if there is no repo) + `git add -A` + `git commit`.
+/// Refuses a drive root or the user's home folder (it would commit everything in them).
+/// More files than this and `git add -A` would take minutes: refuse (counted without following links, skipping .git).
+const MAKE_REPO_MAX_FILES: usize = 20_000;
+
+pub fn too_many_files(dir: &Path, max: usize) -> bool {
+    let mut n = 0usize;
+    let mut todo = vec![dir.to_path_buf()];
+    while let Some(d) = todo.pop() {
+        let Ok(rd) = fs::read_dir(&d) else { continue };
+        for e in rd.flatten() {
+            if e.file_name() == ".git" { continue; }
+            n += 1;
+            if n > max { return true; }
+            if e.file_type().is_ok_and(|t| t.is_dir()) { todo.push(e.path()); }
+        }
+    }
+    false
+}
+
+#[tauri::command]
+pub async fn git_make_repo(cwd: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || make_repo(cwd)).await.map_err(|e| e.to_string())?
+}
+
+fn make_repo(cwd: String) -> Result<String, String> {
+    let dir = fs::canonicalize(&cwd).map_err(|e| e.to_string())?;
+    let home = std::env::var("USERPROFILE").ok().and_then(|h| fs::canonicalize(h).ok());
+    if dir.components().count() <= 2 || home.as_ref() == Some(&dir) { return Err("this folder is too big to make into a project (a drive or your home folder). Open a project folder instead.".into()); }
+    if too_many_files(&dir, MAKE_REPO_MAX_FILES) { return Err("this folder has a lot of files (over 20,000), so Muxbird won't turn it into a project. Open the actual project folder instead.".into()); }
+    let st = git_state(cwd.clone()).state;
+    // "parent": this folder gets its OWN repo (git init here); the other project is never read, changed or used
+    if st == "ok" { return Ok("already a git project".into()); }
+    if st == "none" || st == "parent" { let r = run_git(&dir, &["init", "-q"]).ok_or("git isn't installed (or not on PATH)")?; if !r.0 { return Err(r.2); } }
+    let r = run_git(&dir, &["add", "-A"]).ok_or("git isn't installed")?; if !r.0 { return Err(r.2); }
+    let named = run_git(&dir, &["config", "user.email"]).is_some_and(|r| r.0 && !r.1.is_empty());
+    let mut args = vec![]; if !named { args.extend(["-c", "user.name=Muxbird", "-c", "user.email=muxbird@localhost"]); }
+    args.extend(["commit", "-q", "--allow-empty", "-m", "First commit"]);
+    let r = run_git(&dir, &args).ok_or("git isn't installed")?;
+    if !r.0 { return Err(r.2); }
+    crate::log::info(&format!("dispatch: first commit made in {}", dir.display()));
+    Ok("done".into())
+}
+
+fn ref_ok(s: &str) -> bool { !s.is_empty() && !s.starts_with('-') && !s.contains(char::is_whitespace) }
+
+/// Files a branch changed compared with the base (to say which parts touched the same file).
+#[tauri::command]
+pub fn git_changed_files(root: String, base: String, branch: String) -> Vec<String> {
+    if !ref_ok(&base) || !ref_ok(&branch) { return vec![]; }
+    run_git(Path::new(&root), &["diff", "--name-only", &format!("{base}...{branch}")]).filter(|r| r.0).map(|r| r.1.lines().map(String::from).collect()).unwrap_or_default()
+}
+
+/// "Undo this combine": `git merge --abort` in the project folder.
+#[tauri::command]
+pub fn git_merge_abort(root: String) -> Result<(), String> {
+    match run_git(Path::new(&root), &["merge", "--abort"]) { Some((true, ..)) => Ok(()), Some((_, _, e)) => Err(e), None => Err("git isn't installed".into()) }
+}
+
+/// "Open the file" / "Open result": hands an existing absolute path (file or folder) to Explorer (its default app).
+#[tauri::command]
+pub fn open_path(path: String) -> Result<(), String> {
+    let p = Path::new(&path);
+    let drive = path.len() > 2 && path.as_bytes()[1] == b':' && path.as_bytes()[0].is_ascii_alphabetic(); // never a switch like /select
+    if !drive || !p.exists() { return Err(format!("{path} doesn't exist")); }
+    // a program or script from a repo must never run because the user clicked "Open the file": those are only shown in Explorer
+    let mut c = Command::new("explorer.exe");
+    if runnable(p) { c.arg(format!("/select,{}", p.display())); } else { c.arg(p); }
+    c.creation_flags(NO_WINDOW).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// Would Explorer RUN this file when opening it (programs, scripts, shortcuts, installers)?
+pub fn runnable(p: &Path) -> bool {
+    let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    ["exe", "com", "scr", "bat", "cmd", "msi", "msp", "js", "jse", "vbs", "vbe", "wsf", "wsh", "hta", "ps1", "psm1", "lnk", "url", "jar", "reg", "cpl", "msc", "appx", "msix"].contains(&ext.as_str())
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct ModelOpt { pub id: String, pub label: String }
+
+fn opt(id: &str, label: &str) -> ModelOpt { ModelOpt { id: id.into(), label: if label.is_empty() { id.into() } else { label.into() } } }
+
+fn cmd_lines(args: &[&str]) -> Vec<String> {
+    // npm shims (agy, opencode) are .cmd files: run through cmd with fixed arguments; 25 s at most
+    let Ok(mut child) = Command::new("cmd").arg("/C").args(args).creation_flags(NO_WINDOW).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else { return vec![] };
+    let mut out = child.stdout.take();
+    let t = std::thread::spawn(move || { let mut s = String::new(); if let Some(o) = out.as_mut() { let _ = std::io::Read::read_to_string(o, &mut s); } s });
+    let start = std::time::Instant::now();
+    loop {
+        match child.try_wait() { Ok(Some(_)) | Err(_) => break, Ok(None) => {} }
+        if start.elapsed().as_secs() > 25 { let _ = child.kill(); let _ = child.wait(); break; }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    t.join().unwrap_or_default().lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect()
+}
+
+/// OpenCode lists every model of every provider; embeddings, speech and image models can't take a task, so they stay out of the picker.
+pub fn chat_model(id: &str) -> bool { !["embedding", "whisper", "orpheus", "lyria", "prompt-guard", "safeguard", "-image", "-live", "tts", "translate", "deep-research"].iter().any(|w| id.contains(w)) }
+
+pub fn safe_model(m: &str) -> bool { !m.is_empty() && m.len() <= 60 && m.chars().all(|c| c.is_ascii_alphanumeric() || "._-[]/:".contains(c)) }
+
+/// The models an installed agent really offers, as the agent lists them ("default" is added by the UI).
+/// Sources: Claude = `model` in ~/.claude/settings.json + its aliases (`claude --help`); Codex = `model` in config.toml +
+/// ~/.codex/models_cache.json (listed ones, by priority); Antigravity = `agy models`; OpenCode = `opencode models`.
+#[tauri::command]
+pub async fn agent_models(agent: String) -> Result<Vec<ModelOpt>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let home = std::env::var("USERPROFILE").map(PathBuf::from).map_err(|_| "USERPROFILE is not set".to_string())?;
+        let mut v: Vec<ModelOpt> = Vec::new();
+        match agent.as_str() {
+            "claude" => {
+                if let Some(m) = fs::read_to_string(home.join(".claude").join("settings.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|j| j["model"].as_str().map(String::from)) { v.push(opt(&m, &if m.contains('-') { String::new() } else { m[..1].to_uppercase() + &m[1..] })); }
+                for (id, l) in [("fable", "Fable"), ("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku"), ("claude-fable-5-2", ""), ("claude-opus-5-5", ""), ("claude-sonnet-5-5", ""), ("claude-haiku-5-5", "")] { v.push(opt(id, l)); }
+            }
+            "codex" => {
+                let dir = home.join(".codex");
+                if let Some(j) = fs::read_to_string(dir.join("models_cache.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
+                    let mut ms: Vec<(i64, String)> = j["models"].as_array().into_iter().flatten().filter(|m| m["visibility"] == "list").filter_map(|m| Some((m["priority"].as_i64().unwrap_or(999), m["slug"].as_str()?.to_string()))).collect();
+                    ms.sort();
+                    v.extend(ms.into_iter().map(|(_, s)| opt(&s, "")));
+                }
+                if let Some(m) = fs::read_to_string(dir.join("config.toml")).ok().and_then(|t| t.lines().find_map(|l| l.trim().strip_prefix("model").and_then(|r| r.trim_start().strip_prefix('=')).map(|r| r.trim().trim_matches('"').to_string()))) { if !m.is_empty() { v.insert(0, opt(&m, "")); } }
+            }
+            "agy" => for l in cmd_lines(&["agy", "models"]) { if let Some((id, label)) = l.split_once('\t') { if safe_model(id.trim()) { v.push(opt(id.trim(), label.trim())); } } },
+            "opencode" => for l in cmd_lines(&["opencode", "models"]) { if safe_model(&l) && chat_model(&l) { v.push(opt(&l, &if l.ends_with("-free") { format!("{l} (free)") } else { String::new() })); } },
+            _ => {}
+        }
+        let mut seen = std::collections::HashSet::new();
+        v.retain(|m| safe_model(&m.id) && seen.insert(m.id.clone()));
+        Ok(v)
+    }).await.map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn planner_prompt_asks_for_exactly_n_and_keeps_named_parts() {
+        let p = plan_prompt("Make a timer", 3, &[]);
+        assert!(p.contains("exactly 3 parts") && p.contains("Goal: Make a timer") && !p.contains("keep them"));
+        let q = plan_prompt("g", 1, &["a".into(), "b".into()]);
+        assert!(q.contains("exactly 1 part that") && q.contains("a | b"));
+    }
+
+    #[test]
+    fn repo_state_never_uses_a_parent_repo() {
+        assert_eq!(classify_repo(r"D:\Work\x", Some(r"D:\Work"), true), "parent");
+        assert_eq!(classify_repo(r"D:\Work\x", None, false), "none");
+        assert_eq!(classify_repo(r"D:\p", Some("D:/p"), false), "nocommits");
+        assert_eq!(classify_repo(r"\\?\D:\p\", Some(r"d:\P"), true), "ok");
+    }
+
+    #[test]
+    fn make_repo_in_a_plain_folder_and_not_in_a_child_of_a_repo() {
+        let d = temp("mk");
+        fs::write(d.join("a.txt"), "x").unwrap();
+        assert_eq!(git_state(d.display().to_string()).state, "none");
+        make_repo(d.display().to_string()).unwrap();
+        assert_eq!(git_state(d.display().to_string()).state, "ok");
+        let child = d.join("sub");
+        fs::create_dir_all(&child).unwrap();
+        assert_eq!(git_state(child.display().to_string()).state, "parent");
+        make_repo(child.display().to_string()).unwrap(); // its own project now; the parent is untouched
+        assert_eq!(git_state(child.display().to_string()).state, "ok");
+        // a big folder is refused (a count over the limit), .git does not count
+        let big = temp("mkbig");
+        for i in 0..6 { fs::write(big.join(format!("f{i}.txt")), "x").unwrap(); }
+        fs::create_dir_all(big.join(".git")).unwrap();
+        fs::write(big.join(".git").join("x"), "x").unwrap();
+        assert!(too_many_files(&big, 5) && !too_many_files(&big, 6));
+        fs::remove_dir_all(&big).unwrap();
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn model_names_are_command_safe() {
+        for ok in ["gpt-6.2-sol", "opencode/big-pickle", "gemini-4-hydrogen-high", "a:b"] { assert!(safe_model(ok), "{ok}"); }
+        for yes in ["D:/x/a.bat", "D:/x/RUN.EXE", "D:/x/a.JS", "D:/x/s.ps1"] { assert!(runnable(Path::new(yes)), "{yes}"); }
+        for no in ["D:/x/index.html", "D:/x/README.md", "D:/x/app.css", "D:/x/noext"] { assert!(!runnable(Path::new(no)), "{no}"); }
+        assert!(chat_model("opencode/big-pickle") && chat_model("google/gemini-4-hydrogen"));
+        for nochat in ["google/gemini-embedding-2", "groq/whisper-large-v3", "google/lyria-3-pro-preview", "google/gemini-3-pro-image", "groq/meta-llama/llama-prompt-guard-2-22m"] { assert!(!chat_model(nochat), "{nochat}"); }
+        for bad in ["", "a b", "a;b", "a&b", "a\"b", "-x y"] { assert!(!safe_model(bad), "{bad:?}"); }
+    }
 
     fn temp(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("muxbird_records_{name}_{}", std::process::id()));
