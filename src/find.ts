@@ -101,7 +101,7 @@ export function findStep(dir: 1 | -1) {
 }
 
 export function closeFind(refocus = true) {
-  if (target?.handle) target.handle.search.clearDecorations();
+  try { target?.handle?.search.clearDecorations(); } catch { /* its terminal was already closed */ }
   const t = target;
   target = null;
   bar.remove();

@@ -104,17 +104,19 @@ function button(label: string, run: () => void) {
   return b;
 }
 
-/** Saves one key; shows the result (or the reason it wasn't saved) next to the control. */
-async function save(path: string, value: unknown, note: HTMLElement) {
+/** Saves one key; shows the result (or the reason it wasn't saved) next to the control. false = not saved (the caller puts the old value back). */
+async function save(path: string, value: unknown, note: HTMLElement): Promise<boolean> {
   note.textContent = "…";
   note.className = "set-note";
   try {
     await updateConfig([[path.split("."), value]]);
     note.textContent = "saved";
     setTimeout(() => { if (note.textContent === "saved") note.textContent = ""; }, 1500);
+    return true;
   } catch (e) {
     note.textContent = String(e);
     note.className = "set-note error";
+    return false;
   }
 }
 
@@ -133,7 +135,7 @@ async function control(f: Field): Promise<HTMLElement> {
     const c = document.createElement("input");
     c.type = "checkbox";
     c.checked = cur === true;
-    c.addEventListener("change", () => save(f.path, c.checked, note));
+    c.addEventListener("change", () => { void save(f.path, c.checked, note).then((ok) => { if (!ok) c.checked = get(cfg(), f.path) === true; }); });
     row.classList.add("check");
     row.append(c, label, note);
     return row;
@@ -143,13 +145,13 @@ async function control(f: Field): Promise<HTMLElement> {
     s.append(new Option("Automatic (PowerShell 7 if installed, else Windows PowerShell)", ""), ...shells.map((x) => new Option(x.name, x.id)));
     if (cur && !shells.some((x) => x.id === cur)) s.append(new Option(String(cur), String(cur)));
     s.value = typeof cur === "string" ? cur : "";
-    s.addEventListener("change", () => save(f.path, s.value || null, note));
+    s.addEventListener("change", () => { void save(f.path, s.value || null, note).then((ok) => { if (!ok) { const v = get(cfg(), f.path); s.value = typeof v === "string" ? v : ""; } }); });
     input = s;
   } else if (ENUMS[f.path]) {
     const s = document.createElement("select");
     s.append(...ENUMS[f.path].map((v) => new Option(v, v)));
     s.value = String(cur);
-    s.addEventListener("change", () => save(f.path, s.value, note));
+    s.addEventListener("change", () => { void save(f.path, s.value, note).then((ok) => { if (!ok) s.value = String(get(cfg(), f.path)); }); });
     input = s;
   } else {
     const t = document.createElement("input");
@@ -158,6 +160,13 @@ async function control(f: Field): Promise<HTMLElement> {
     t.value = Array.isArray(cur) ? cur.join(", ") : cur == null ? "" : String(cur);
     const commit = () => {
       const v = t.value.trim();
+      if (typeof def === "number" && (v === "" || !Number.isFinite(Number(v)))) { // an empty box would save 0
+        const old = get(cfg(), f.path);
+        t.value = old == null ? "" : String(old);
+        note.className = "set-note error";
+        note.textContent = "enter a number";
+        return;
+      }
       const value = typeof def === "number" ? Number(v)
         : f.kind === "list" ? v.split(",").map((x) => x.trim()).filter(Boolean)
         : (f.kind === "nullable" || f.kind === "folder") && !v ? null : v;
@@ -284,8 +293,13 @@ async function renderPhone(el: HTMLElement) {
     }), " ",
     button("New topic", async () => {
       if (!confirm("Make a new topic? Phones subscribed to the old one stop getting alerts.")) return;
-      await updateConfig([[["notifications", "phone", "topic"], newTopic((n) => crypto.getRandomValues(new Uint8Array(n)))]]);
-      render();
+      try {
+        await updateConfig([[["notifications", "phone", "topic"], newTopic((n) => crypto.getRandomValues(new Uint8Array(n)))]]);
+        render();
+      } catch (e) {
+        testNote.textContent = String(e);
+        testNote.className = "set-note error";
+      }
     }), " ", testNote);
   const code = document.createElement("div");
   code.className = "set-qr";

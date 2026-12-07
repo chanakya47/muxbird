@@ -221,7 +221,21 @@ function tick() {
       const isChef = i >= d.parts.length;
       const s = terminalOf(isChef ? lv.chefSurface : lv.surfaces[i]);
       if (isChef && !lv.chefSurface) return; // its pane is still being made
-      if (!s || s.exited) { if (!FINAL_STATES.includes(p.state) && !p.sent) { p.state = "failed"; p.endedAt = now; onChange(); } return; }
+      if (!s || s.exited) {
+        if (FINAL_STATES.includes(p.state)) return;
+        if (!p.sent) { p.state = "failed"; p.endedAt = now; onChange(); return; }
+        // task was sent, then the pane closed: "done" if its result exists, else "didn't finish" (run 23b Q1)
+        if (closing.has(p)) return;
+        closing.add(p);
+        void invoke<boolean>("dispatch_result", { file: p.file ?? null, root: p.root ?? null, branch: p.branch ?? null, base: p.base ?? null }).catch(() => false).then((has) => {
+          closing.delete(p);
+          if (FINAL_STATES.includes(p.state)) return;
+          p.state = has ? "done" : "noresult"; p.endedAt = Date.now();
+          record(has ? "dispatch-part-done" : "dispatch-part-noresult", s?.id ?? "", p.title);
+          onChange();
+        });
+        return;
+      }
       if (!p.sent) {
         const key = `${isChef ? "chef" : i}`;
         const ask = needsAnswer(screenOf(s));
@@ -265,6 +279,7 @@ function tick() {
   }
 }
 
+const closing = new Set<PartJson>(); // parts whose closed pane is being checked for a result
 const doneSeen = new Map<string, { state: string; since: number; source: string }>();
 export function startDispatchWatcher() {
   setAgentDoneHook((id, a) => { doneSeen.set(id, a); });

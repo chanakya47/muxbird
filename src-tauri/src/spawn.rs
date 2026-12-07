@@ -32,7 +32,7 @@ fn git_ok(dir: &Path, args: &[&str]) -> Result<String, String> {
     if o.ok { Ok(o.stdout.trim_end().to_string()) } else { Err(format!("git {}: {}", args.join(" "), o.stderr)) }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_available() -> bool {
     Command::new("git").arg("--version").creation_flags(NO_WINDOW).output().is_ok_and(|o| o.status.success())
 }
@@ -70,7 +70,7 @@ pub fn plan_paths(root: &Path, prefix: &str, n: usize) -> Vec<Worktree> {
 }
 
 /// Creates the worktrees (all or none). Refuses outside a repo, with uncommitted changes, or if a branch/folder exists.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn spawn_prepare(cwd: String, n: usize, prefix: String, base: Option<String>) -> Result<SpawnPlan, String> {
     if !(1..=8).contains(&n) {
         return Err("N must be 1 to 8".into());
@@ -158,11 +158,11 @@ pub fn parse_groups(porcelain: &str) -> Vec<Group> {
 }
 
 /// The spawn groups of the repo `cwd` is in (also after a restart).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn spawn_groups(cwd: String) -> Result<Groups, String> {
     let root = toplevel(Path::new(&cwd))?;
     // the main checkout, not a spawned worktree: the first entry of the list
-    let list = git_ok(&root, &["worktree", "list", "--porcelain"])?;
+    let list = git_ok(&root, &["-c", "core.quotepath=false", "worktree", "list", "--porcelain"])?;
     let main = list.lines().find_map(|l| l.strip_prefix("worktree ")).map(|p| PathBuf::from(p.replace('/', "\\"))).unwrap_or(root);
     let current = git_ok(&main, &["branch", "--show-current"]).unwrap_or_default();
     Ok(Groups { root: main.display().to_string(), current, groups: parse_groups(&list) })
@@ -187,14 +187,14 @@ pub struct Diff {
 const MAX_PATCH: usize = 2 * 1024 * 1024;
 
 /// What a worktree changed since it left `base` (its merge-base): commits + uncommitted + untracked files.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn spawn_diff(worktree: String, base: String) -> Result<Diff, String> {
     let wt = Path::new(&worktree);
     if base.starts_with('-') {
         return Err("bad base".into());
     }
     let mb = git_ok(wt, &["merge-base", &base, "HEAD"])?;
-    let mut files: Vec<FileStat> = git_ok(wt, &["diff", "--numstat", "--find-renames", &mb])?
+    let mut files: Vec<FileStat> = git_ok(wt, &["-c", "core.quotepath=false", "diff", "--numstat", "--find-renames", &mb])?
         .lines()
         .filter_map(|l| {
             let mut p = l.splitn(3, '\t');
@@ -204,7 +204,14 @@ pub fn spawn_diff(worktree: String, base: String) -> Result<Diff, String> {
         .collect();
     let mut patch = git_ok(wt, &["-c", "core.quotepath=false", "diff", "--no-color", "--find-renames", &mb])?;
     let untracked = git_ok(wt, &["-c", "core.quotepath=false", "ls-files", "--others", "--exclude-standard"])?;
+    let mut skipped = false;
     for f in untracked.lines().filter(|l| !l.is_empty()) {
+        // too big to show (or the patch is already full): listed, never read into memory (run 23b Q4)
+        if patch.len() > MAX_PATCH || std::fs::metadata(wt.join(f)).map_or(0, |m| m.len()) > MAX_PATCH as u64 {
+            files.push(FileStat { path: f.to_string(), adds: 0, dels: 0, untracked: true });
+            skipped = true;
+            continue;
+        }
         // a new file the agent didn't `git add`: shown like git would show it once added
         let o = git(wt, &["diff", "--no-color", "--no-index", "--", "/dev/null", f])?;
         let adds = o.stdout.lines().filter(|l| l.starts_with('+') && !l.starts_with("+++")).count() as u64;
@@ -213,7 +220,7 @@ pub fn spawn_diff(worktree: String, base: String) -> Result<Diff, String> {
         patch.push_str(&o.stdout);
     }
     let uncommitted = !git_ok(wt, &["status", "--porcelain"])?.is_empty();
-    let truncated = patch.len() > MAX_PATCH;
+    let truncated = skipped || patch.len() > MAX_PATCH;
     if truncated {
         let mut cut = MAX_PATCH;
         while !patch.is_char_boundary(cut) {
@@ -238,7 +245,7 @@ fn q(s: &str) -> String {
 
 /// "Merge this one": commits the worktree's uncommitted work (if any) on its branch, then `git merge --no-ff` into
 /// the base branch in the main checkout. `run = false` only returns the commands (shown before the user confirms).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn spawn_merge(root: String, worktree: String, branch: String, base: String, run: bool) -> Result<MergeResult, String> {
     let (rootp, wt) = (Path::new(&root), Path::new(&worktree));
     for s in [&branch, &base] {
@@ -288,14 +295,14 @@ pub fn spawn_merge(root: String, worktree: String, branch: String, base: String,
 
 /// "Clean up": removes these worktrees (with whatever is in them) and deletes their branches. A branch is only
 /// deleted when its worktree is gone, so a failed removal (e.g. a program still using the folder) loses nothing.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn spawn_cleanup(root: String, worktrees: Vec<Worktree>) -> Result<Vec<String>, String> {
     let rootp = Path::new(&root);
     let mut report = Vec::new();
     for w in &worktrees {
         let o = git(rootp, &["worktree", "remove", "--force", &w.path])?;
         // git may unregister the worktree and then fail to delete a busy folder: a retry finishes the folder itself
-        let registered = git_ok(rootp, &["worktree", "list", "--porcelain"])?
+        let registered = git_ok(rootp, &["-c", "core.quotepath=false", "worktree", "list", "--porcelain"])?
             .lines()
             .filter_map(|l| l.strip_prefix("worktree "))
             .any(|p| p.replace('/', "\\").eq_ignore_ascii_case(&w.path.replace('/', "\\")));
@@ -385,6 +392,11 @@ mod tests {
         assert!(d1.patch.contains("+one"));
         let d2 = spawn_diff(w2.path.clone(), "main".into()).unwrap();
         assert!(d2.files[0].untracked && d2.patch.contains("+two"));
+        // an untracked file bigger than the cap is listed but not read (Q4)
+        std::fs::write(Path::new(&w2.path).join("huge.log"), vec![b'x'; MAX_PATCH + 1]).unwrap();
+        let big = spawn_diff(w2.path.clone(), "main".into()).unwrap();
+        assert!(big.truncated && big.files.iter().any(|f| f.path == "huge.log" && f.adds == 0) && !big.patch.contains("xxxxxxxx"));
+        std::fs::remove_file(Path::new(&w2.path).join("huge.log")).unwrap();
         let groups = spawn_groups(w2.path.clone()).unwrap();
         assert_eq!((groups.groups.len(), groups.current.as_str()), (1, "main"));
         assert_eq!(groups.root.to_lowercase(), plan.root.to_lowercase());
@@ -408,6 +420,36 @@ mod tests {
         assert!(r.iter().all(|l| l.starts_with("removed") || l.starts_with("deleted")), "{r:?}");
         assert!(!Path::new(&w2.path).exists());
         let _ = git(&repo, &["worktree", "remove", "--force", &w1.path]);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// Run 23: a non-English folder or file name came back as git's quoted octal ("caf\303\251") in the file list and
+    /// the worktree list, so the groups were not found and the Review list showed garbage.
+    #[test]
+    fn non_english_names_are_not_quoted() {
+        if !git_available() {
+            return;
+        }
+        let base = std::env::temp_dir().join(format!("mbspawn-u-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let repo = base.join("caf\u{e9} \u{65e5}\u{672c}");
+        std::fs::create_dir_all(&repo).unwrap();
+        let g = |d: &Path, a: &[&str]| assert!(git(d, a).unwrap().ok, "git {a:?}");
+        g(&repo, &["init", "-q", "-b", "main"]);
+        g(&repo, &["config", "user.email", "t@example.com"]);
+        g(&repo, &["config", "user.name", "t"]);
+        std::fs::write(repo.join("\u{e9}.txt"), "a\n").unwrap();
+        g(&repo, &["add", "."]);
+        g(&repo, &["commit", "-q", "-m", "init"]);
+        let plan = spawn_prepare(repo.display().to_string(), 1, "u".into(), None).unwrap();
+        let w = &plan.worktrees[0];
+        std::fs::write(Path::new(&w.path).join("\u{e9}.txt"), "a\nb\n").unwrap();
+        let d = spawn_diff(w.path.clone(), "main".into()).unwrap();
+        assert_eq!(d.files[0].path, "\u{e9}.txt", "{:?}", d.files[0].path);
+        let groups = spawn_groups(w.path.clone()).unwrap();
+        assert_eq!(groups.groups.len(), 1, "the group of a non-English folder is found");
+        let r = spawn_cleanup(plan.root.clone(), vec![w.clone()]).unwrap();
+        assert!(r.iter().all(|l| l.starts_with("removed") || l.starts_with("deleted")), "{r:?}");
         let _ = std::fs::remove_dir_all(&base);
     }
 

@@ -311,25 +311,6 @@ async function dispatch(req: Req): Promise<unknown> {
         default: throw new Error("snapshot needs save, list, open or delete");
       }
     }
-    case "dispatch": {
-      const a = req.args as Record<string, unknown>;
-      if (a.action === "status") return { dispatches: dispatchStatus() };
-      const parts = Array.isArray(a.parts) ? a.parts.filter((x): x is string => typeof x === "string") : [];
-      const spec = specFromCli(String(a.goal ?? ""), parts, typeof a.code === "boolean" ? a.code : null, typeof a.chef === "string" ? a.chef : null,
-        typeof a.layout === "string" ? a.layout : null, typeof a.cwd === "string" ? a.cwd : caller(req)?.surface.cwd || "");
-      return { id: await startDispatch(spec), parts: spec.parts.length };
-    }
-    case "snapshot": {
-      const a = req.args as Record<string, unknown>;
-      const name = typeof a.name === "string" ? a.name : "";
-      switch (a.action) {
-        case "list": return { snapshots: await snapshotList() };
-        case "save": await saveSnapshot(name); return {};
-        case "open": return { workspacesAdded: await openSnapshot(name, a.replace === true) };
-        case "delete": await deleteSnapshot(name); return {};
-        default: throw new Error("snapshot needs save, list, open or delete");
-      }
-    }
     case "review": {
       const a = req.args as Record<string, unknown>;
       const cwd = typeof a.cwd === "string" ? a.cwd : caller(req)?.surface.cwd || "";
@@ -387,7 +368,7 @@ async function dispatch(req: Req): Promise<unknown> {
       const command = str(a.command);
       if (command) {
         // after the reply: wait for the new shell's first prompt, then run it
-        whenReady(created.surface).then(() => invoke("pty_write", { id: created.surface.id, data: command + "\r" }));
+        whenReady(created.surface).then(() => invoke("pty_write", { id: created.surface.id, data: command + "\r" })).catch(() => {}); // the pane may be closed by then
       }
       return { paneId: created.pane.id, surfaceId: created.surface.id };
     }
@@ -535,6 +516,8 @@ export function startApi() {
   listen<Req>("api-request", async ({ payload }) => {
     let response: unknown;
     try {
+      // a hand-written pipe client may send args: null (or a list): treat it as "no options" so each command's own usage message shows
+      if (!payload.args || typeof payload.args !== "object" || Array.isArray(payload.args)) payload.args = {};
       response = { ok: true, data: await dispatch(payload) };
     } catch (e) {
       response = { ok: false, error: e instanceof Error ? e.message : String(e) };

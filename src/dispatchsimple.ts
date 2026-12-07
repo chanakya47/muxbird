@@ -8,7 +8,8 @@ import { claudeWindow, currentCwd, installedAgents, openCustomize, startDispatch
 
 const CHIPS = "muxbird.dispatch.chips"; // the last set of agents
 const PLANNERS = ["haiku", "sonnet"]; // cheap first; then no AI (the user's own parts)
-const panel = createOverlay("dispatch-simple", "dispatchpanel", () => { void invoke("dispatch_plan_cancel").catch(() => {}); });
+let gen = 0; // bumped when the box closes or opens: a planner answer from an older box is ignored (run 23b Q9)
+const panel = createOverlay("dispatch-simple", "dispatchpanel", () => { gen++; void invoke("dispatch_plan_cancel").catch(() => {}); });
 
 let installed: string[] = [];
 let chips: Chip[] = [];
@@ -29,6 +30,7 @@ const loadChips = (): Chip[] => {
 const saveChips = () => { try { localStorage.setItem(CHIPS, JSON.stringify(chips)); } catch { /* storage full or blocked */ } };
 
 export async function openDispatch() {
+  gen++;
   installed = await installedAgents();
   chips = loadChips();
   note = ""; noteError = false; busy = false; plan = null;
@@ -107,6 +109,7 @@ async function start() {
   if (!g.goal) { say("Type what you want first.", true); return draw(); }
   if (!chips.length || !installed.includes(chips[0].agent)) { say("No agent was found on this PC. Install one (for example Claude Code) first.", true); return draw(); }
   busy = true; say("Planning…"); draw();
+  const my = gen, stale = () => my !== gen;
   try {
     const cwd = currentCwd();
     if (!cwd) throw new Error("Open this from a terminal inside the folder the agents should work in.");
@@ -122,8 +125,9 @@ async function start() {
           sharedPlan = got.plan;
           parts = named ? named.map((p, i) => ({ title: p.title, instruction: got.parts[i]?.instruction ?? "" })) : got.parts.slice(0, n);
           break;
-        } catch (e) { why = e instanceof Error ? e.message : String(e); if (why === "cancelled" || /longer than/.test(why)) break; } // a time-out means no connection: a second model would only wait again
+        } catch (e) { if (stale()) return; why = e instanceof Error ? e.message : String(e); if (why === "cancelled" || /longer than/.test(why)) break; } // a time-out means no connection: a second model would only wait again
       }
+      if (stale()) return;
       if (!parts && why === "cancelled") { busy = false; say(""); return draw(); }
       if (!parts) parts = named ?? fallbackParts(box);
       if (!parts) { busy = false; say(`Muxbird couldn't plan this just now (${why || "no answer"}). Write the parts one per line under the goal, then press Start again.`, true); return draw(); }
@@ -132,9 +136,10 @@ async function start() {
       if (!parts) { busy = false; say("Planning needs Claude Code, which wasn't found. Write the parts one per line under the goal, then press Start again.", true); return draw(); }
     }
     const repo = await invoke<{ state: string }>("git_state", { cwd }).then((r) => r.state).catch(() => "none");
+    if (stale()) return;
     plan = { goal: g.goal, parts, plan: sharedPlan, mode: autoMode(repo), repo, editing: false, showPlan: false };
     busy = false; say("");
-  } catch (e) { busy = false; say(e instanceof Error ? e.message : String(e), true); }
+  } catch (e) { if (stale()) return; busy = false; say(e instanceof Error ? e.message : String(e), true); }
   draw();
 }
 

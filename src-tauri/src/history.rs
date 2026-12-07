@@ -288,7 +288,7 @@ pub async fn recent_chats(cwds: Vec<String>) -> HashMap<String, Vec<Chat>> {
 }
 
 /// Which of these command names exist on PATH (the "+ New chat" menu only offers installed agents).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agents_on_path(names: Vec<String>) -> Vec<String> {
     let dirs: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
     names.into_iter().take(20).filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))

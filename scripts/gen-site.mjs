@@ -170,7 +170,7 @@ function md(text, { h1 = false } = {}) {
       while (i < lines.length && (/^\s*([-*]|\d+\.) /.test(lines[i]) || (/^\s+\S/.test(lines[i]) && items.length))) {
         const li = lines[i];
         const m = /^(\s*)([-*]|\d+\.) (.*)$/.exec(li);
-        if (m && m[1].length >= 2) { items[items.length - 1].sub.push(m[3]); }
+        if (m && m[1].length >= 2 && items.length) { items[items.length - 1].sub.push(m[3]); }
         else if (m) items.push({ text: m[3], sub: [] });
         else items[items.length - 1].text += " " + li.trim();
         i++;
@@ -180,7 +180,7 @@ function md(text, { h1 = false } = {}) {
       continue;
     }
     if (/^\s*$/.test(l)) { i++; continue; }
-    const buf = [];
+    const buf = [lines[i++]]; // always takes one line: a stray "|" line that is not a table used to loop for ever
     while (i < lines.length && !/^\s*$/.test(lines[i]) && !/^(#{1,4} |```|\|)/.test(lines[i]) && !/^\s*([-*]|\d+\.) /.test(lines[i])) buf.push(lines[i++]);
     out.push(`<p>${inline(buf.join(" "))}</p>`);
   }

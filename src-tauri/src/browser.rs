@@ -285,13 +285,21 @@ pub async fn browser_create(
 
     let app2 = app.clone();
     let sid = surface_id.clone();
-    wv.with_webview(move |pw| unsafe { wire(app2, sid, pw.controller()) }).map_err(|e| e.to_string())?;
+    if let Err(e) = wv.with_webview(move |pw| unsafe { wire(app2, sid, pw.controller()) }) {
+        state.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(&surface_id);
+        let _ = wv.close();
+        return Err(e.to_string());
+    }
 
     // CDP domains for console/errors/dialogs, and the helper script on every page
     let _ = cdp(&app, &surface_id, "Runtime.enable", json!({})).await;
     let _ = cdp(&app, &surface_id, "Page.enable", json!({})).await;
     let _ = cdp(&app, &surface_id, "Page.addScriptToEvaluateOnNewDocument", json!({ "source": HELPERS })).await;
     let _ = cdp(&app, &surface_id, "Runtime.evaluate", json!({ "expression": HELPERS })).await;
+    // closed while this was still starting (browser_close ran before the entry above existed): no stale entry stays behind (run 23b Q8)
+    if webview(&app, &surface_id).is_err() {
+        state.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(&surface_id);
+    }
     Ok(())
 }
 

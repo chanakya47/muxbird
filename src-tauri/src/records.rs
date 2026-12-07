@@ -103,10 +103,14 @@ pub fn snapshot_delete(name: String) -> Result<(), String> {
 
 #[tauri::command]
 pub fn snapshot_rename(from: String, to: String) -> Result<(), String> {
-    let d = snap_dir()?;
-    let (a, b) = (snap_path(&d, &from)?, snap_path(&d, &to)?);
+    rename_snapshot_in(&snap_dir()?, &from, &to)
+}
+
+pub fn rename_snapshot_in(d: &Path, from: &str, to: &str) -> Result<(), String> {
+    let (a, b) = (snap_path(d, from)?, snap_path(d, to)?);
     if !a.exists() { return Err(format!("no snapshot called {from}")); }
-    if b.exists() { return Err(format!("a snapshot called {to} already exists")); }
+    // a change of letter case only (work -> Work) is the same file on Windows: a rename, not a clash
+    if b.exists() && !from.eq_ignore_ascii_case(to) { return Err(format!("a snapshot called {to} already exists")); }
     fs::rename(&a, &b).map_err(|e| e.to_string())
 }
 
@@ -241,7 +245,7 @@ pub async fn dispatch_plan(goal: String, model: String, n: Option<usize>, parts:
     if !model.chars().all(|c| c.is_ascii_alphanumeric() || "-._[]".contains(c)) || model.len() > 60 { return Err("bad model name".into()); }
     tauri::async_runtime::spawn_blocking(move || {
         PLANNER_CANCEL.store(false, Ordering::SeqCst);
-        let mut cmd = Command::new("claude");
+        let mut cmd = Command::new(find_on_path("claude").unwrap_or_else(|| PathBuf::from("claude")));
         cmd.args(["-p", "--output-format", "json", "--tools", ""]).creation_flags(NO_WINDOW)
             .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         if !model.is_empty() { cmd.args(["--model", &model]); }
@@ -255,7 +259,7 @@ pub async fn dispatch_plan(goal: String, model: String, n: Option<usize>, parts:
         let start = std::time::Instant::now();
         let status = loop {
             if let Some(s) = child.try_wait().map_err(|e| e.to_string())? { break Some(s); }
-            if PLANNER_CANCEL.load(Ordering::SeqCst) || start.elapsed().as_secs() > 60 { let _ = child.kill(); let _ = child.wait(); break None; }
+            if PLANNER_CANCEL.load(Ordering::SeqCst) || start.elapsed().as_secs() > 60 { kill_tree(child.id()); let _ = child.kill(); let _ = child.wait(); break None; }
             std::thread::sleep(std::time::Duration::from_millis(100));
         };
         *PLANNER_PID.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
@@ -267,6 +271,19 @@ pub async fn dispatch_plan(goal: String, model: String, n: Option<usize>, parts:
             Some(_) => Err(format!("the planner failed: {}", e.trim().chars().take(300).collect::<String>())),
         }
     }).await.map_err(|e| e.to_string())?
+}
+
+/// The first `<name>.exe/.cmd/.bat` on PATH (npm installs agents as .cmd shims, which a bare `Command::new("claude")` doesn't find).
+pub fn find_in(name: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
+    dirs.iter().find_map(|d| ["exe", "cmd", "bat"].iter().map(|e| d.join(format!("{name}.{e}"))).find(|p| p.is_file()))
+}
+fn find_on_path(name: &str) -> Option<PathBuf> {
+    find_in(name, &std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect::<Vec<_>>()).unwrap_or_default())
+}
+
+/// Ends a process and everything it started (a .cmd shim runs node as a child; killing only the shim leaves node holding the pipes).
+fn kill_tree(pid: u32) {
+    let _ = Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]).creation_flags(NO_WINDOW).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
 }
 
 #[tauri::command]
@@ -296,7 +313,7 @@ pub fn classify_repo(cwd: &str, top: Option<&str>, has_commit: bool) -> &'static
 #[derive(Serialize)]
 pub struct RepoState { pub state: String, pub root: String }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_state(cwd: String) -> RepoState {
     let dir = Path::new(&cwd);
     let canon = |p: &str| fs::canonicalize(p.replace('/', "\\")).map(|p| p.display().to_string()).unwrap_or_else(|_| p.to_string());
@@ -352,14 +369,14 @@ fn make_repo(cwd: String) -> Result<String, String> {
 fn ref_ok(s: &str) -> bool { !s.is_empty() && !s.starts_with('-') && !s.contains(char::is_whitespace) }
 
 /// Files a branch changed compared with the base (to say which parts touched the same file).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_changed_files(root: String, base: String, branch: String) -> Vec<String> {
     if !ref_ok(&base) || !ref_ok(&branch) { return vec![]; }
     run_git(Path::new(&root), &["diff", "--name-only", &format!("{base}...{branch}")]).filter(|r| r.0).map(|r| r.1.lines().map(String::from).collect()).unwrap_or_default()
 }
 
 /// "Undo this combine": `git merge --abort` in the project folder.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_merge_abort(root: String) -> Result<(), String> {
     match run_git(Path::new(&root), &["merge", "--abort"]) { Some((true, ..)) => Ok(()), Some((_, _, e)) => Err(e), None => Err("git isn't installed".into()) }
 }
@@ -379,11 +396,20 @@ pub fn open_path(path: String) -> Result<(), String> {
 /// Would Explorer RUN this file when opening it (programs, scripts, shortcuts, installers)?
 pub fn runnable(p: &Path) -> bool {
     let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-    ["exe", "com", "scr", "bat", "cmd", "msi", "msp", "js", "jse", "vbs", "vbe", "wsf", "wsh", "hta", "ps1", "psm1", "lnk", "url", "jar", "reg", "cpl", "msc", "appx", "msix"].contains(&ext.as_str())
+    ["exe", "com", "scr", "pif", "bat", "cmd", "msi", "msp", "mst", "js", "jse", "vbs", "vbe", "ws", "wsf", "wsh", "wsc", "hta", "ps1", "ps1xml", "psm1", "psd1", "psc1", "lnk", "url", "jar", "reg", "cpl", "msc", "gadget", "inf", "scf", "appx", "appxbundle", "msix", "msixbundle", "appinstaller", "application", "chm", "hlp", "docm", "dotm", "xlsm", "xlam", "xlsb", "pptm", "ppam", "ppsm", "sldm", "accde", "mde", "diagcab", "settingcontent-ms", "library-ms", "dll", "sys", "ocx", "vb", "rgs", "xbap", "jnlp", "msh", "msh1", "msh2", "mshxml", "py", "pyw", "pyz", "sh", "bash", "rb", "pl", "lua"].contains(&ext.as_str())
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct ModelOpt { pub id: String, pub label: String }
+
+/// "opus" -> "Opus" (an alias gets a capital; full ids keep their own name). A settings.json `model` can be anything, even "".
+pub fn model_label(m: &str) -> String {
+    let mut c = m.chars();
+    match c.next() {
+        Some(f) if !m.contains('-') => f.to_uppercase().chain(c).collect(),
+        _ => String::new(),
+    }
+}
 
 fn opt(id: &str, label: &str) -> ModelOpt { ModelOpt { id: id.into(), label: if label.is_empty() { id.into() } else { label.into() } } }
 
@@ -395,7 +421,7 @@ fn cmd_lines(args: &[&str]) -> Vec<String> {
     let start = std::time::Instant::now();
     loop {
         match child.try_wait() { Ok(Some(_)) | Err(_) => break, Ok(None) => {} }
-        if start.elapsed().as_secs() > 25 { let _ = child.kill(); let _ = child.wait(); break; }
+        if start.elapsed().as_secs() > 25 { kill_tree(child.id()); let _ = child.kill(); let _ = child.wait(); break; }
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
     t.join().unwrap_or_default().lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect()
@@ -416,7 +442,7 @@ pub async fn agent_models(agent: String) -> Result<Vec<ModelOpt>, String> {
         let mut v: Vec<ModelOpt> = Vec::new();
         match agent.as_str() {
             "claude" => {
-                if let Some(m) = fs::read_to_string(home.join(".claude").join("settings.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|j| j["model"].as_str().map(String::from)) { v.push(opt(&m, &if m.contains('-') { String::new() } else { m[..1].to_uppercase() + &m[1..] })); }
+                if let Some(m) = fs::read_to_string(home.join(".claude").join("settings.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|j| j["model"].as_str().map(String::from)) { v.push(opt(&m, &model_label(&m))); }
                 for (id, l) in [("fable", "Fable"), ("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku"), ("claude-fable-5-2", ""), ("claude-opus-5-5", ""), ("claude-sonnet-5-5", ""), ("claude-haiku-5-5", "")] { v.push(opt(id, l)); }
             }
             "codex" => {
@@ -441,6 +467,20 @@ pub async fn agent_models(agent: String) -> Result<Vec<ModelOpt>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn claude_is_found_as_exe_or_npm_cmd_shim() {
+        let d = std::env::temp_dir().join(format!("mbfind-{}", std::process::id()));
+        let (a, b) = (d.join("a"), d.join("b"));
+        fs::create_dir_all(&a).unwrap();
+        fs::create_dir_all(&b).unwrap();
+        fs::write(b.join("claude.cmd"), "@echo off").unwrap();
+        assert_eq!(find_in("claude", &[a.clone(), b.clone()]), Some(b.join("claude.cmd")));
+        fs::write(a.join("claude.exe"), "x").unwrap();
+        assert_eq!(find_in("claude", &[a.clone(), b]), Some(a.join("claude.exe")));
+        assert_eq!(find_in("nothing", &[a]), None);
+        let _ = fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn planner_prompt_asks_for_exactly_n_and_keeps_named_parts() {
@@ -481,9 +521,31 @@ mod tests {
     }
 
     #[test]
+    fn model_labels_never_panic() {
+        // Run 23: `"model": ""` (or a first letter that isn't one byte) in ~/.claude/settings.json panicked the model list
+        assert_eq!(model_label("opus"), "Opus");
+        assert_eq!((model_label("claude-opus-5-5"), model_label("")), (String::new(), String::new()));
+        assert_eq!(model_label("\u{e9}t\u{e9}"), "\u{c9}t\u{e9}");
+        assert_eq!(model_label("\u{65e5}\u{672c}"), "\u{65e5}\u{672c}");
+    }
+
+    #[test]
+    fn snapshot_rename_may_change_only_the_case() {
+        let d = temp("rename");
+        save_snapshot_in(&d, "work", S).unwrap();
+        save_snapshot_in(&d, "other", S).unwrap();
+        // the same file under another case counts as existing: that used to refuse "work" -> "Work"
+        rename_snapshot_in(&d, "work", "Work").unwrap();
+        assert!(list_snapshots_in(&d).iter().any(|s| s.name == "Work"));
+        assert!(rename_snapshot_in(&d, "Work", "other").unwrap_err().contains("already exists"));
+        assert!(rename_snapshot_in(&d, "nope", "x").is_err());
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
     fn model_names_are_command_safe() {
         for ok in ["gpt-6.2-sol", "opencode/big-pickle", "gemini-4-hydrogen-high", "a:b"] { assert!(safe_model(ok), "{ok}"); }
-        for yes in ["D:/x/a.bat", "D:/x/RUN.EXE", "D:/x/a.JS", "D:/x/s.ps1"] { assert!(runnable(Path::new(yes)), "{yes}"); }
+        for yes in ["D:/x/a.bat", "D:/x/RUN.EXE", "D:/x/a.JS", "D:/x/s.ps1", "D:/x/h.chm", "D:/x/m.docm", "D:/x/a.application", "D:/x/a.py"] { assert!(runnable(Path::new(yes)), "{yes}"); }
         for no in ["D:/x/index.html", "D:/x/README.md", "D:/x/app.css", "D:/x/noext"] { assert!(!runnable(Path::new(no)), "{no}"); }
         assert!(chat_model("opencode/big-pickle") && chat_model("google/gemini-4-hydrogen"));
         for nochat in ["google/gemini-embedding-2", "groq/whisper-large-v3", "google/lyria-3-pro-preview", "google/gemini-3-pro-image", "groq/meta-llama/llama-prompt-guard-2-22m"] { assert!(!chat_model(nochat), "{nochat}"); }

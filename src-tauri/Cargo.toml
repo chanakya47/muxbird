@@ -1,6 +1,6 @@
 [package]
 name = "muxbird"
-version = "1.10.0"
+version = "1.10.1"
 description = "A Tauri App"
 authors = ["The Muxbird Authors"]
 edition = "2024"
@@ -47,3 +47,6 @@ tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-window-state = "2"
+
+[dev-dependencies]
+anyhow = "1"

@@ -100,7 +100,10 @@ export async function openSpawnForm() {
   $<HTMLInputElement>(".sp-cwd").value = cwd;
   $(".set-close").addEventListener("click", closeForm);
   form.onkeydown = (e) => { if (e.key === "Escape") { e.preventDefault(); closeForm(); } };
-  $(".sp-go").addEventListener("click", async () => {
+  $(".sp-go").addEventListener("click", async (ev) => {
+    const go = ev.currentTarget as HTMLButtonElement;
+    if (go.disabled) return;
+    go.disabled = true; // a double click must not make the worktrees twice
     const note = $(".sp-note");
     note.className = "set-note sp-note";
     note.textContent = "creating worktrees…";
@@ -115,6 +118,8 @@ export async function openSpawnForm() {
     } catch (e) {
       note.className = "set-note sp-note error";
       note.textContent = String(e);
+    } finally {
+      go.disabled = false;
     }
   });
   form.hidden = false;

@@ -311,10 +311,20 @@ function startRowDrag(e: PointerEvent, id: string, row: HTMLElement) {
     const y = target < rows.length ? rows[target].getBoundingClientRect().top - 3 : rows[rows.length - 1].getBoundingClientRect().bottom - 1;
     dropLine.style.top = `${y - lr.top + list.scrollTop}px`;
   };
-  const up = () => {
+  // a drag that ends without a pointerup (Alt+Tab, the pointer lost to a native web page) must not freeze the list
+  const end = (commit: boolean) => {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", up);
+    window.removeEventListener("pointercancel", cancel);
+    window.removeEventListener("blur", cancel);
     if (!moved) return;
+    if (!commit) {
+      dragging = false;
+      dropLine.remove();
+      row.classList.remove("drag-source");
+      document.body.classList.remove("dragging");
+      return renderSidebar();
+    }
     suppressClick = true; // the click that ends a drag doesn't select
     setTimeout(() => { suppressClick = false; });
     dragging = false;
@@ -325,8 +335,12 @@ function startRowDrag(e: PointerEvent, id: string, row: HTMLElement) {
     moveWorkspaceTo(id, target > from ? target - 1 : target);
     renderSidebar();
   };
+  const up = () => end(true);
+  const cancel = () => end(false);
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", cancel);
+  window.addEventListener("blur", cancel);
 }
 
 // --- right-click menu ----------------------------------------------------------------------------------------

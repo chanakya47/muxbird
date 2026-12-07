@@ -8,7 +8,7 @@ import { allSurfaces } from "./panes";
 import { button, h } from "./overlay";
 import { logError } from "./log";
 import { record } from "./activity";
-import { FINAL_STATES, conflictMessage, findPage, summarize, type PartJson } from "./dispatchmodel";
+import { FINAL_STATES, conflictMessage, fileUrl, findPage, summarize, type PartJson } from "./dispatchmodel";
 import { DISPATCH_AGENTS } from "./dispatchmodel";
 import { LABEL, jobsOf, liveDispatches, markDone, mins, onDispatchChange, onDispatchStarted, requestChef, sendReady, terminalOf, type Live } from "./dispatch";
 
@@ -257,7 +257,7 @@ async function openResult(lv: Live) {
   const has = await invoke<boolean>("dispatch_result", { file: index, root: null, branch: null, base: null }).catch(() => false);
   const ws = workspaces.find((w) => w.id === lv.wsId) ?? activeWorkspace();
   const pane = ws && activePane(ws);
-  if (has && ws && pane) { await newTab(ws, pane, { kind: "browser", url: `file:///${encodeURI(index.replace(/\\/g, "/"))}` }); showDispatchWindow(true); return; } // minimised: the expanded window hides native browser views (Run 22: the page was blank)
+  if (has && ws && pane) { await newTab(ws, pane, { kind: "browser", url: fileUrl(index) }); showDispatchWindow(true); return; } // minimised: the expanded window hides native browser views (Run 22: the page was blank)
   await openPath(root);
 }
 

@@ -19,6 +19,7 @@ import { AGENT_INFO, isAgentKind, nextAgent, titleWorking, type AgentEvent } fro
 import { buildBrowserDom, startBrowser, closeBrowser, focusWebview, ensureMainFocus, scheduleSync, navigate, setOverlay } from "./browser";
 import { recordNotification, markSurfaceRead, markAllHistoryRead, panelOpen } from "./notifpanel";
 import { cfg, newWorkspaceFolder } from "./configmodel";
+import { logError } from "./log";
 
 export type StatusPill = { text: string; icon?: string; color?: string; priority: number };
 export type LogLevel = "info" | "progress" | "success" | "warning" | "error";
@@ -122,7 +123,8 @@ function makeSurface(kind: Surface["kind"] = "terminal", name: string | null = n
     buildDiffDom(d);
     return d;
   }
-  const b = { ...base, url, canGoBack: false, canGoForward: false, loading: true, zoom: 1 } as unknown as BrowserSurface;
+  const b = { ...base, url, canGoBack: false, canGoForward: false, loading: url !== "about:blank", // a blank page never reports "loaded": no spinner for ever
+    zoom: 1 } as unknown as BrowserSurface;
   buildBrowserDom(b);
   return b;
 }
@@ -178,7 +180,16 @@ async function startSurface(ws: Workspace, s: Surface, cwd?: string, restoreText
       if (working !== null) applyAgent(s, { type: "title", working });
       refreshSurface(s);
     },
-  }, restoreText);
+  }, restoreText).catch((e) => {
+    // the shell didn't start (a saved shell that was uninstalled, a bad terminal.shell): say so in the pane, and don't
+    // let one pane stop the rest of a restore
+    logError("shell start", e, "warn");
+    if (!s.exited) {
+      s.el.replaceChildren(Object.assign(document.createElement("div"), { className: "surface-error", textContent: `This terminal could not start: ${e instanceof Error ? e.message : String(e)}` }));
+    }
+    return null;
+  });
+  if (!handle) return;
   if (s.exited) return handle.dispose(); // closed while starting
   Object.assign(s, { term: handle.term, fitAddon: handle.fitAddon, handle });
   syncWorkspace(ws); // turns WebGL on if it's visible
@@ -514,6 +525,10 @@ function disposeSurface(s: Surface) {
   else if (s.kind === "browser") closeBrowser(s); // destroys the native webview
   s.el.remove();
   ready.delete(s.id);
+  readyWaiters.get(s.id)?.forEach((r) => r()); // anyone still waiting for this shell stops waiting now
+  readyWaiters.delete(s.id);
+  outBuckets.delete(s.id);
+  outActive.delete(s.id);
   scheduleSync();
 }
 
@@ -951,7 +966,8 @@ export async function restoreSnapshot(snap: SnapshotJson, opts: { trusted: boole
       const text = opts.fresh ? "" : (json.scrollback ? endAtContent(json.scrollback) + MODE_RESET : "") + restoredLine(snap.savedAt);
       // a Claude session resumes where Claude ran (the hook's cwd): a `cd x; claude` line never showed a prompt in x
       const cwd = json.agent?.cwd || json.cwd || undefined;
-      starts.push(startSurface(ws, s, cwd, text).then(() => resumeAgent(s, json.agent, opts.trusted)));
+      // one pane that fails must not reject the whole restore (the board, the sidebar mode and the other panes come after it)
+      starts.push(startSurface(ws, s, cwd, text).then(() => resumeAgent(s, json.agent, opts.trusted)).catch((e) => logError("restore", e, "warn")));
     }
   }
   if (opts.selectSaved && restored[snap.activeWorkspace]) selectWorkspace(restored[snap.activeWorkspace].id);

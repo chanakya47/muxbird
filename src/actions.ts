@@ -45,7 +45,7 @@ import {
   canonical, findConflicts, formatBinding, MODIFIER_CODES, parseKey, parseBindingValue, type Binding, type KeyLike, type When,
 } from "./keys";
 
-export type Action = { id: string; title: string; defaultKeys: string[]; when?: When; run(): void };
+export type Action = { id: string; title: string; defaultKeys: string[]; when?: When; run(): unknown };
 
 export function currentBrowser(): BrowserSurface | null {
   const ws = activeWorkspace();
@@ -254,8 +254,19 @@ function lookup(seq: string[], ctx: When): { action?: Action; prefix?: boolean }
   return { prefix };
 }
 
+/** Runs an action; a throw or a rejected promise is logged with the action's id (not just the generic banner). */
+function runLogged(a: Action) {
+  try {
+    const r: unknown = a.run();
+    if (r && typeof (r as Promise<unknown>).catch === "function") (r as Promise<unknown>).catch((e) => logError(`action ${a.id}`, e, "warn"));
+  } catch (e) {
+    logError(`action ${a.id}`, e, "warn");
+  }
+}
+
 export function runAction(id: string) {
-  byId.get(id)?.run();
+  const a = byId.get(id);
+  if (a) runLogged(a);
 }
 
 // --- chords (a prefix key, then a second key within 1.5s) -----------------------------------------------------
@@ -300,11 +311,11 @@ export function handleKey(k: KeyLike, fromPage = false): boolean {
   if (pending) {
     const seq = [pending, key];
     setPending(null);
-    lookup(seq, ctx).action?.run();
+    const hit = lookup(seq, ctx).action; if (hit) runLogged(hit);
     return true; // the second key of a chord is always swallowed (as in tmux)
   }
   const r = lookup([key], ctx);
-  if (r.action) { r.action.run(); return true; }
+  if (r.action) { runLogged(r.action); return true; }
   if (r.prefix) {
     setPending(key);
     if (fromPage) ensureMainFocus(); // the second key must reach the main UI, not the page

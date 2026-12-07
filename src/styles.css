@@ -188,6 +188,7 @@ body.sidebar-hidden #sidebar { display: none; }
   visibility: hidden;
 }
 .ws-container.active .surface.active { visibility: visible; }
+.surface-error { color: var(--bad); font: 13px/1.5 var(--ui-font, sans-serif); white-space: pre-wrap; }
 
 .tabbar {
   display: none;

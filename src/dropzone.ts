@@ -30,3 +30,7 @@ export function previewRect(zone: Zone, r: Rect, root = false): Rect {
 /** split direction and whether the dragged surface goes first (left / top). */
 export const splitFor = (zone: Exclude<Zone, "center">): { dir: "row" | "col"; first: boolean } =>
   ({ dir: zone === "left" || zone === "right" ? "row" : "col", first: zone === "left" || zone === "top" });
+
+/** The window-edge snap band, except over a tab strip: a top-row pane's tab strip lies entirely inside the top band,
+ *  so without this dropping on it always snapped to the window instead of reordering/moving the tab. */
+export const edgeFor = (r: Rect, x: number, y: number, overTabStrip: boolean) => (overTabStrip ? null : rootEdge(r, x, y));

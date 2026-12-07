@@ -272,6 +272,7 @@ pub fn run() {
             log::log_open,
             pty::pty_write,
             pty::pty_resize,
+            pty::pty_ack,
             pty::pty_kill,
             git::git_branch,
             ports::pty_ports,

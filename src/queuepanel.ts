@@ -29,6 +29,7 @@ export function openQueue(id?: string) {
   render();
   panel.el.querySelector<HTMLElement>(".q-new")?.focus();
   // statuses change while it is open; redraw only then, and never while the user is typing in it
+  clearInterval(timer); // opened again while open: the first timer must not keep running
   timer = window.setInterval(() => {
     const t = target();
     if (!t) return panel.close();

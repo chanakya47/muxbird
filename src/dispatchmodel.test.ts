@@ -1,6 +1,6 @@
 // Self-check for dispatchmodel.ts: node src/dispatchmodel.test.ts
 import assert from "node:assert/strict";
-import { allFinished, assignParts, autoMode, chefText, chefTarget, conflictMessage, dispatchTiles, effectiveAgent, findPage, needsAnswer, uniqueSlug, fallbackParts, launchCommand, nextPartState, parseGoalBox, parsePlan, parsePlanned, pill, planDispatches, summarize, taskText, validModel } from "./dispatchmodel.ts";
+import { allFinished, assignParts, autoMode, chefText, chefTarget, conflictMessage, dispatchTiles, effectiveAgent, findPage, fileUrl, needsAnswer, uniqueSlug, fallbackParts, launchCommand, nextPartState, parseGoalBox, parsePlan, parsePlanned, pill, planDispatches, summarize, taskText, validModel } from "./dispatchmodel.ts";
 
 // the goal box
 assert.deepEqual(parseGoalBox("Study for the exam: maths, science, history, civics"), { goal: "Study for the exam", parts: ["maths", "science", "history", "civics"] });
@@ -130,3 +130,9 @@ assert.equal(uniqueSlug("build-a-one-page-pom", 2), "build-a-one-page-p-2");
 assert.equal(uniqueSlug("build-a-one-page-pom", 12), "build-a-one-page--12".replace("--", "-"));
 assert.ok(uniqueSlug("a-very-long-slug-name-here", 3).length <= 20);
 assert.equal(uniqueSlug("x", 2), "x-2");
+
+// Run 23: a path with # ? % or non-English letters must reach the browser whole
+assert.equal(fileUrl(String.raw`C:\My App\index.html`), "file:///C:/My%20App/index.html");
+assert.equal(fileUrl(String.raw`D:\C# stuff\50%\what?\index.html`), "file:///D:/C%23%20stuff/50%25/what%3F/index.html");
+assert.equal(fileUrl(String.raw`D:\café\p.html`), "file:///D:/caf%C3%A9/p.html");
+assert.equal(new URL(fileUrl(String.raw`D:\C# stuff\index.html`)).pathname, "/D:/C%23%20stuff/index.html");

@@ -80,7 +80,7 @@ pub async fn claude_hooks_fix() -> Result<String, String> {
 
 /// The welcome screen and settings: agent integrations through our own mb.exe (the same code as the CLI, backups
 /// included). Only these forms run: `hooks-status --json`, `install-hooks <agent>`, `uninstall-hooks <agent>`.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agent_hooks(action: String, agent: Option<String>) -> Result<String, String> {
     use std::os::windows::process::CommandExt;
     const AGENTS: [&str; 6] = ["claude", "gemini", "codex", "aider", "agy", "hermes"];

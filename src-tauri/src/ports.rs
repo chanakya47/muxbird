@@ -6,7 +6,7 @@ use tauri::State;
 use crate::pty::PtyState;
 
 /// Listening TCP ports per ptyId, for the shell and all its descendants.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pty_ports(state: State<PtyState>) -> HashMap<String, Vec<u16>> {
     let shells = state.shell_pids(); // copy out so the lock isn't held while we scan
     let mut out = HashMap::new();
@@ -30,7 +30,7 @@ pub fn pty_ports(state: State<PtyState>) -> HashMap<String, Vec<u16>> {
 }
 
 /// Surfaces whose shell is running something (it has child processes), for confirmQuitWithRunning.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pty_busy(state: State<PtyState>) -> Vec<String> {
     let shells = state.shell_pids();
     let Some(children) = process_children() else { return Vec::new() };
@@ -39,7 +39,7 @@ pub fn pty_busy(state: State<PtyState>) -> Vec<String> {
 
 /// Is Claude Code running under this terminal's shell? (Shift+Enter is encoded differently for it.)
 /// The native install is claude.exe; an npm install is node.exe running @anthropic-ai/claude-code.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pty_runs_claude(state: State<PtyState>, id: String) -> bool {
     let Some(shell) = state.shell_pids().into_iter().find(|(i, _)| *i == id).map(|(_, pid)| pid) else { return false };
     let Ok(mut sys) = System::new() else { return false };
@@ -61,7 +61,7 @@ pub fn pty_runs_claude(state: State<PtyState>, id: String) -> bool {
 
 /// The coding agent running under each terminal's shell (ptyId → kind), from process names and command lines
 /// (see BUILD_LOG 12.1). Terminals without an agent are left out.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pty_agents(state: State<PtyState>) -> HashMap<String, String> {
     let mut out = HashMap::new();
     let shells = state.shell_pids();
@@ -114,7 +114,7 @@ pub struct ChatNames {
 }
 
 /// Claude's agents-view records, and which chat each terminal's `claude` is attached to / resumed.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn chat_names(state: State<PtyState>) -> ChatNames {
     let mut out = ChatNames { jobs: crate::history::jobs_all(), refs: HashMap::new() };
     let shells = state.shell_pids();

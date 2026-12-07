@@ -17,6 +17,7 @@
     "allow-pty-write",
     "allow-pty-resize",
     "allow-pty-kill",
+    "allow-pty-ack",
     "allow-git-branch",
     "allow-pty-ports",
     "allow-api-reply",

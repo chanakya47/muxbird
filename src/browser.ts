@@ -2,7 +2,7 @@
 // is laid over. The native webview always draws above HTML, so it is hidden whenever an HTML overlay
 // could sit on top of it.
 import { invoke } from "@tauri-apps/api/core";
-import { fire } from "./log";
+import { fire, logError } from "./log";
 import { listen } from "@tauri-apps/api/event";
 import { activeSurface, allSurfaces, type BrowserSurface } from "./panes";
 import { workspaces, activeId, locateSurface, refreshSurface, focusFromWebview, newTab, closeSurface } from "./workspaces";
@@ -44,7 +44,10 @@ export function buildBrowserDom(s: BrowserSurface) {
     if (e.key === "Enter") {
       e.preventDefault();
       input.blur(); // so page updates (final URL after redirects) show in the bar
-      navigate(s, input.value);
+      navigate(s, input.value).catch((err) => { // an address the browser can't take ("http://") is not a crash
+        logError("browser address", err, "warn");
+        input.value = s.url === "about:blank" ? "" : s.url;
+      });
     } else if (e.key === "Escape") {
       input.value = s.url;
       input.blur();
@@ -107,8 +110,8 @@ function syncBrowser(s: BrowserSurface) {
     // a restored browser is created the first time it's actually shown
     if (s.lazy && isShown(s)) {
       s.lazy = false;
-      s.loading = true;
-      startBrowser(s, s.url || "about:blank");
+      s.loading = (s.url || "about:blank") !== "about:blank";
+      startBrowser(s, s.url || "about:blank").catch((e) => logError("browser start", e, "warn"));
     }
     return;
   }

@@ -13,11 +13,15 @@ const el = document.getElementById("notice")!;
 const waiting: (() => void)[] = [];
 const busy = () => !el.hidden;
 
-/** One notice (or queued after the current one). Used by the problem banner too. */
-export function showNotice(text: string, buttons: [string, () => void][]) {
+let current: (() => void) | null = null;
+
+/** One notice (or queued after the current one). Used by the problem banner too.
+ *  `urgent` = the answer to something the user just clicked: it replaces the current notice, which comes back after it. */
+export function showNotice(text: string, buttons: [string, () => void][], urgent = false) {
   const n = () => show(true, text, buttons);
-  if (busy()) waiting.push(n);
-  else n();
+  if (!busy()) n();
+  else if (urgent && current) { waiting.unshift(current); n(); }
+  else waiting.push(n);
 }
 export const hideNotice = () => show(false, "", []);
 
@@ -33,6 +37,7 @@ function show(visible: boolean, text: string, buttons: [string, () => void][]) {
   }));
   el.hidden = !visible;
   scheduleSync(); // the notice pushes the panes down: browser webviews follow
+  current = visible ? () => show(true, text, buttons) : null;
   if (!visible) waiting.shift()?.();
 }
 const hide = () => show(false, "", []);

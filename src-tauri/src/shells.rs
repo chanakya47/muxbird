@@ -72,7 +72,7 @@ pub fn parse_wsl_list(bytes: &[u8]) -> Vec<String> {
         .collect()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn shells_list() -> Vec<ShellInfo> {
     let shell = |id: &str, name: &str, program: String, args: Vec<String>| ShellInfo { id: id.into(), name: name.into(), program, args };
     let mut out = Vec::new();
@@ -94,7 +94,7 @@ pub fn shells_list() -> Vec<ShellInfo> {
 pub fn wsl_path(win: &Path) -> Option<String> {
     let s = win.to_string_lossy();
     let mut chars = s.chars();
-    let drive = chars.next()?.to_ascii_lowercase();
+    let drive = chars.next().filter(char::is_ascii_alphabetic)?.to_ascii_lowercase(); // else s[2..] could cut a character in two
     (chars.next()? == ':').then(|| format!("/mnt/{drive}{}", s[2..].replace('\\', "/")))
 }
 
@@ -119,5 +119,6 @@ mod tests {
         assert!(parse_wsl_list(&[]).is_empty());
         assert_eq!(wsl_path(Path::new(r"C:\Users\Zoë Test\x.sh")).as_deref(), Some("/mnt/c/Users/Zoë Test/x.sh"));
         assert_eq!(wsl_path(Path::new("relative")), None);
+        assert_eq!(wsl_path(Path::new("\u{65e5}:\\x")), None); // a multi-byte first character used to panic the slice
     }
 }

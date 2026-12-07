@@ -2,7 +2,7 @@
 // Only the main UI webview's capability grants them: browser surfaces (child webviews) can't
 // call any app command, whatever page or origin they show.
 const COMMANDS: &[&str] = &[
-    "pty_spawn", "pty_write", "pty_resize", "pty_kill",
+    "pty_spawn", "pty_write", "pty_resize", "pty_kill", "pty_ack",
     "git_branch", "pty_ports", "api_reply",
     "browser_create", "browser_set_bounds", "browser_show", "browser_focus", "browser_focus_main", "browser_navigate",
     "browser_back", "browser_forward", "browser_reload", "browser_stop", "browser_zoom", "browser_devtools",

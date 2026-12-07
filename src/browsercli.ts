@@ -168,6 +168,7 @@ export async function browserCommand(
     // --- wait
     case "wait": {
       const timeout = Number(f("timeout-ms") ?? 10000);
+      if (!Number.isFinite(timeout)) throw new Error("usage: mb browser wait [--selector S] [--text T] [--timeout-ms N] (N must be a number)"); // NaN would wait for ever
       const checks: string[] = [];
       if (f("load-state")) checks.push(`document.readyState === ${js(f("load-state"))}`);
       if (f("selector")) checks.push(`(() => { try { const e = document.querySelector(${js(f("selector"))}); return !!e && window.__mb.visible(e); } catch { return false; } })()`);

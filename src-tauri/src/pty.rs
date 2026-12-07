@@ -3,20 +3,85 @@ use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::os::windows::process::CommandExt;
-use std::sync::{Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, Manager, State};
 
+/// One lock per part, so a shell that stops reading its input (a write that blocks) never stops resize/kill of it
+/// or anything of the other panes. The map lock is held only to look a session up. Writes to one session stay
+/// in order because they share its writer lock.
+/// Output flow control. A program that prints faster than the page can draw (a 100 MB `type`, a noisy build, a dozen
+/// panes at once) used to pile up in the page's message queue: minutes of frozen UI, gigabytes of memory, and `mb`
+/// timing out. Now at most WINDOW bytes may be sent and not yet processed by the page; the reader waits for its
+/// acks, ConPTY's own buffer fills, and the program is slowed down (nothing is dropped).
+const WINDOW: usize = 1 << 20;
+pub struct Flow {
+    inflight: Mutex<usize>,
+    cv: Condvar,
+    closed: AtomicBool,
+}
+impl Flow {
+    fn new() -> Arc<Self> {
+        Arc::new(Self { inflight: Mutex::new(0), cv: Condvar::new(), closed: AtomicBool::new(false) })
+    }
+    /// Waits while too much is unprocessed, then counts `n` more bytes as sent. False = the session was closed.
+    fn reserve(&self, n: usize) -> bool {
+        let mut g = locked(&self.inflight);
+        while *g > WINDOW && !self.closed.load(Ordering::SeqCst) {
+            g = self.cv.wait_timeout(g, std::time::Duration::from_millis(250)).unwrap_or_else(std::sync::PoisonError::into_inner).0;
+        }
+        if self.closed.load(Ordering::SeqCst) {
+            return false;
+        }
+        *g += n;
+        true
+    }
+    fn ack(&self, n: usize) {
+        let mut g = locked(&self.inflight);
+        *g = g.saturating_sub(n);
+        self.cv.notify_all();
+    }
+    fn close(&self) {
+        self.closed.store(true, Ordering::SeqCst);
+        self.cv.notify_all();
+    }
+}
+
 pub struct PtySession {
-    master: Box<dyn MasterPty + Send>,
-    writer: Box<dyn Write + Send>,
+    flow: Arc<Flow>,
+    master: Mutex<Box<dyn MasterPty + Send>>,
+    writer: Mutex<Box<dyn Write + Send>>,
     // The child itself lives in its waiter thread; the killer is how we stop it.
-    killer: Box<dyn ChildKiller + Send + Sync>,
+    killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
     pid: Option<u32>,
 }
 
 #[derive(Default)]
-pub struct PtyState(pub Mutex<HashMap<String, PtySession>>);
+pub struct PtyState(pub Mutex<HashMap<String, Arc<PtySession>>>);
+
+fn locked<T: ?Sized>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+impl PtySession {
+    fn write(&self, data: &[u8]) -> Result<(), String> {
+        locked(&self.writer).write_all(data).map_err(|e| e.to_string())
+    }
+    fn resize(&self, cols: u16, rows: u16) -> Result<(), String> {
+        locked(&self.master).resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 }).map_err(|e| e.to_string())
+    }
+    fn kill(&self) {
+        self.flow.close();
+        let _ = locked(&self.killer).kill();
+    }
+}
+
+impl PtyState {
+    fn get(&self, id: &str) -> Result<Arc<PtySession>, String> {
+        locked(&self.0).get(id).cloned().ok_or_else(|| "no such pty".to_string())
+    }
+}
 
 impl PtyState {
     /// (ptyId, shell PID) for every live session.
@@ -58,6 +123,20 @@ fn default_shell() -> &'static str {
     })
 }
 
+/// A PowerShell single-quoted string. PowerShell also reads the typographic quotes (U+2018/2019/201A/201B) as quote
+/// characters, so a profile folder like `C:\Users\O’Brien` would end the string early: double those too.
+fn ps_quote(s: &str) -> String {
+    let mut out = String::from("'");
+    for c in s.chars() {
+        out.push(c);
+        if matches!(c, '\'' | '\u{2018}' | '\u{2019}' | '\u{201A}' | '\u{201B}') {
+            out.push(c);
+        }
+    }
+    out.push('\'');
+    out
+}
+
 /// cmd.exe: OSC 9;9 "<folder>" in front of the user's own prompt (or cmd's default `$P$G`). `$e` = Escape.
 fn cmd_prompt(user: Option<String>) -> String {
     let user = user.filter(|p| !p.is_empty()).unwrap_or_else(|| "$P$G".into());
@@ -96,8 +175,7 @@ pub fn pty_spawn(
             cmd.args(&extra);
             if let Some(script) = ps_script() {
                 // the user's profile still loads first; the script then wraps their prompt
-                let quoted = script.to_string_lossy().replace('\'', "''");
-                cmd.args(["-NoExit", "-Command", &format!(". '{quoted}'")]);
+                cmd.args(["-NoExit", "-Command", &format!(". {}", ps_quote(&script.to_string_lossy()))]);
             }
         }
         crate::shells::Kind::Cmd => {
@@ -163,10 +241,16 @@ pub fn pty_spawn(
     if let Some(pid) = pid {
         add_to_job(pid);
     }
-    let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
-    let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
+    let (mut reader, writer) = match (pair.master.try_clone_reader(), pair.master.take_writer()) {
+        (Ok(r), Ok(w)) => (r, w),
+        (r, w) => {
+            let _ = child.kill(); // don't leave a shell running that nothing can talk to
+            return Err(r.err().or(w.err()).map(|e| e.to_string()).unwrap_or_default());
+        }
+    };
 
-    state.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(id.clone(), PtySession { master: pair.master, writer, killer, pid });
+    let flow = Flow::new();
+    state.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(id.clone(), Arc::new(PtySession { flow: flow.clone(), master: Mutex::new(pair.master), writer: Mutex::new(writer), killer: Mutex::new(killer), pid }));
 
     // Reader: forward raw bytes (never String — that would split multibyte UTF-8).
     let (rid, rapp) = (id.clone(), app.clone());
@@ -176,6 +260,9 @@ pub fn pty_spawn(
             match reader.read(&mut buf) {
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
+                    if !flow.reserve(n) {
+                        break;
+                    }
                     if on_data.send(InvokeResponseBody::Raw(buf[..n].to_vec())).is_err() {
                         break;
                     }
@@ -199,25 +286,27 @@ pub fn pty_spawn(
 
 #[tauri::command]
 pub fn pty_write(state: State<PtyState>, id: String, data: String) -> Result<(), String> {
-    let mut map = state.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let s = map.get_mut(&id).ok_or("no such pty")?;
-    s.writer.write_all(data.as_bytes()).map_err(|e| e.to_string())
+    state.get(&id)?.write(data.as_bytes())
+}
+
+/// The page has finished drawing `bytes` of this session's output: the reader may send more.
+#[tauri::command]
+pub fn pty_ack(state: State<PtyState>, id: String, bytes: usize) {
+    if let Ok(s) = state.get(&id) {
+        s.flow.ack(bytes);
+    }
 }
 
 #[tauri::command]
 pub fn pty_resize(state: State<PtyState>, id: String, cols: u16, rows: u16) -> Result<(), String> {
-    let map = state.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let s = map.get(&id).ok_or("no such pty")?;
-    s.master
-        .resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 })
-        .map_err(|e| e.to_string())
+    state.get(&id)?.resize(cols, rows)
 }
 
 #[tauri::command]
 pub fn pty_kill(state: State<PtyState>, id: String) {
     let session = state.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(&id);
-    if let Some(mut s) = session {
-        let _ = s.killer.kill();
+    if let Some(s) = session {
+        s.kill();
     }
 }
 
@@ -260,8 +349,8 @@ fn add_to_job(pid: u32) {
 
 pub fn kill_all(state: &PtyState) {
     let sessions: Vec<_> = state.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).drain().collect();
-    for (_, mut s) in sessions {
-        let _ = s.killer.kill();
+    for (_, s) in sessions {
+        s.kill();
     }
 }
 
@@ -269,10 +358,91 @@ pub fn kill_all(state: &PtyState) {
 mod tests {
     use super::*;
 
+    struct FakeMaster;
+    impl MasterPty for FakeMaster {
+        fn resize(&self, _: PtySize) -> Result<(), anyhow::Error> { Ok(()) }
+        fn get_size(&self) -> Result<PtySize, anyhow::Error> { Ok(PtySize::default()) }
+        fn try_clone_reader(&self) -> Result<Box<dyn Read + Send>, anyhow::Error> { Ok(Box::new(std::io::empty())) }
+        fn take_writer(&self) -> Result<Box<dyn Write + Send>, anyhow::Error> { Ok(Box::new(std::io::sink())) }
+    }
+    #[derive(Debug)]
+    struct FakeKiller(Arc<std::sync::atomic::AtomicBool>);
+    impl ChildKiller for FakeKiller {
+        fn kill(&mut self) -> std::io::Result<()> { self.0.store(true, std::sync::atomic::Ordering::SeqCst); Ok(()) }
+        fn clone_killer(&self) -> Box<dyn ChildKiller + Send + Sync> { Box::new(FakeKiller(self.0.clone())) }
+    }
+    /// A writer that blocks until released (a shell that stopped reading its input), else records what it got.
+    struct StuckWriter(Arc<(Mutex<bool>, std::sync::Condvar)>, Arc<Mutex<Vec<u8>>>);
+    impl Write for StuckWriter {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            let (m, cv) = &*self.0;
+            let mut open = m.lock().unwrap();
+            while !*open { open = cv.wait(open).unwrap(); }
+            self.1.lock().unwrap().extend_from_slice(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+    }
+
+    #[test]
+    fn a_stuck_write_blocks_neither_other_sessions_nor_its_own_kill_and_resize() {
+        let gate = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+        let got = Arc::new(Mutex::new(Vec::new()));
+        let killed = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let mk = |w: Box<dyn Write + Send>| Arc::new(PtySession { flow: Flow::new(), master: Mutex::new(Box::new(FakeMaster)), writer: Mutex::new(w), killer: Mutex::new(Box::new(FakeKiller(killed.clone()))), pid: None });
+        let state = PtyState::default();
+        state.0.lock().unwrap().insert("stuck".into(), mk(Box::new(StuckWriter(gate.clone(), got.clone()))));
+        state.0.lock().unwrap().insert("other".into(), mk(Box::new(Vec::new())));
+        let s = state.get("stuck").unwrap();
+        let t = std::thread::spawn(move || s.write(b"a")); // blocks inside the writer
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(state.get("other").unwrap().write(b"x").is_ok());
+        state.get("stuck").unwrap().resize(80, 24).unwrap();
+        state.get("stuck").unwrap().kill();
+        assert!(killed.load(std::sync::atomic::Ordering::SeqCst));
+        // release: writes to one session keep their order
+        *gate.0.lock().unwrap() = true;
+        gate.1.notify_all();
+        t.join().unwrap().unwrap();
+        state.get("stuck").unwrap().write(b"b").unwrap();
+        state.get("stuck").unwrap().write(b"c").unwrap();
+        assert_eq!(&*got.lock().unwrap(), b"abc");
+        assert!(state.get("nope").is_err());
+    }
+
+    #[test]
+    fn output_waits_for_the_page_and_a_kill_releases_it() {
+        let flow = Flow::new();
+        assert!(flow.reserve(WINDOW)); // within the window
+        assert!(flow.reserve(1)); // exactly at it: one more chunk may still go (the window is a soft limit)
+        let f2 = flow.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let t = std::thread::spawn(move || { let r = f2.reserve(10); tx.send(r).unwrap(); });
+        assert!(rx.recv_timeout(std::time::Duration::from_millis(400)).is_err(), "must wait while the page is behind");
+        flow.ack(WINDOW); // the page caught up
+        assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(2)), Ok(true));
+        t.join().unwrap();
+        // over the window again, then closed (the tab was closed): no hang
+        assert!(flow.reserve(WINDOW * 2));
+        let f3 = flow.clone();
+        let t = std::thread::spawn(move || f3.reserve(1));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        flow.close();
+        assert!(!t.join().unwrap());
+        flow.ack(usize::MAX); // never underflows
+    }
+
     #[test]
     fn cmd_prompt_reports_the_folder_and_keeps_the_users_prompt() {
         assert_eq!(cmd_prompt(None), "$e]9;9;\"$P\"$e\\$P$G");
         assert_eq!(cmd_prompt(Some("$T $P$G".into())), "$e]9;9;\"$P\"$e\\$T $P$G");
         assert_eq!(cmd_prompt(Some(String::new())), "$e]9;9;\"$P\"$e\\$P$G");
+    }
+
+    #[test]
+    fn powershell_quotes_survive_typographic_apostrophes() {
+        assert_eq!(ps_quote("C:\\x\\a.ps1"), "'C:\\x\\a.ps1'");
+        assert_eq!(ps_quote("C:\\O'Brien"), "'C:\\O''Brien'");
+        assert_eq!(ps_quote("C:\\O\u{2019}Brien"), "'C:\\O\u{2019}\u{2019}Brien'");
     }
 }

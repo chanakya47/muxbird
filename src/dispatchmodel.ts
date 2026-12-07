@@ -230,3 +230,8 @@ export const findPage = (files: string[]): string | undefined => files.find((f) 
 
 /** The k-th try of a dispatch name: the slug itself, then "...-2", "...-3" (kept inside the 20 characters the branch prefix allows). */
 export const uniqueSlug = (slug: string, k: number): string => (k <= 1 ? slug : `${slug.slice(0, 20 - String(k).length - 1).replace(/-$/, "")}-${k}`);
+
+/** file:///C:/My%20App/index.html for the built-in browser. Each name is encoded on its own: encodeURI left `#` and `?`
+ *  alone, so a folder called "C# stuff" cut the address short (Run 23). The drive's colon stays. */
+export const fileUrl = (path: string) =>
+  "file:///" + path.replace(/\\/g, "/").split("/").map((p, i) => (i === 0 && /^[A-Za-z]:$/.test(p) ? p : encodeURIComponent(p))).join("/");

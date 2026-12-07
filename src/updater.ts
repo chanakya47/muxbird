@@ -21,7 +21,7 @@ export async function checkForUpdates(manual: boolean): Promise<void> {
     const portable = await invoke<boolean>("app_portable").catch(() => false);
     const update = await check();
     if (!update) {
-      if (manual) showNotice(`Muxbird is up to date (${await getVersion().catch(() => "")}).`, [["OK", hideNotice]]);
+      if (manual) showNotice(`Muxbird is up to date (${await getVersion().catch(() => "")}).`, [["OK", hideNotice]], true);
       return;
     }
     const text = `Muxbird ${update.version} is available (you have ${update.currentVersion}).`;
@@ -38,7 +38,7 @@ export async function checkForUpdates(manual: boolean): Promise<void> {
     ]);
   } catch (e) {
     logError("update check", e);
-    if (manual) showNotice(`Couldn't check for updates: ${e instanceof Error ? e.message : String(e)}`, [["OK", hideNotice]]);
+    if (manual) showNotice(`Couldn't check for updates: ${e instanceof Error ? e.message : String(e)}`, [["OK", hideNotice]], true);
   } finally {
     busy = false;
   }
@@ -67,10 +67,10 @@ async function install(update: NonNullable<Awaited<ReturnType<typeof check>>>) {
       }
     });
     // on Windows the installer closes the app; reaching this line means it didn't
-    showNotice(`Muxbird ${update.version} is installed. Restart Muxbird to use it.`, [["OK", hideNotice]]);
+    showNotice(`Muxbird ${update.version} is installed. Restart Muxbird to use it.`, [["OK", hideNotice]], true);
   } catch (e) {
     logError("update install", e);
     hideNotice();
-    showNotice(`The update failed: ${e instanceof Error ? e.message : String(e)}. Your current version is untouched.`, [["OK", hideNotice]]);
+    showNotice(`The update failed: ${e instanceof Error ? e.message : String(e)}. Your current version is untouched.`, [["OK", hideNotice]], true);
   }
 }

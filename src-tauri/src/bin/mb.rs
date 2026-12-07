@@ -893,13 +893,21 @@ fn request(req: &Value) -> Result<Value, Failure> {
     serde_json::from_str(&resp).map_err(|_| Failure::App("bad response from Muxbird".into()))
 }
 
+/// Access denied (5) means Muxbird IS running, as another Windows user: "not running" would send people the wrong way.
+fn open_failure(code: Option<i32>) -> Failure {
+    match code {
+        Some(5) => Failure::App("Muxbird is running as a different Windows user; run mb as the same user that started Muxbird".into()),
+        _ => Failure::NotRunning,
+    }
+}
+
 fn open_pipe() -> Result<std::fs::File, Failure> {
     // ERROR_PIPE_BUSY (231): all instances are taken for a moment, so retry briefly.
     for _ in 0..40 {
         match std::fs::OpenOptions::new().read(true).write(true).open(PIPE) {
             Ok(f) => return Ok(f),
             Err(e) if e.raw_os_error() == Some(231) => std::thread::sleep(Duration::from_millis(50)),
-            Err(_) => return Err(Failure::NotRunning),
+            Err(e) => return Err(open_failure(e.raw_os_error())),
         }
     }
     Err(Failure::App("Muxbird is busy".into()))
@@ -1424,6 +1432,13 @@ fn local_timestamp() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pipe_that_refuses_access_is_not_reported_as_not_running() {
+        assert!(matches!(open_failure(Some(5)), Failure::App(m) if m.contains("different Windows user")));
+        assert!(matches!(open_failure(Some(2)), Failure::NotRunning));
+        assert!(matches!(open_failure(None), Failure::NotRunning));
+    }
 
     #[test]
     fn pipe_name_is_the_documented_one() {

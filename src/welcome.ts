@@ -42,7 +42,10 @@ async function body(): Promise<string> {
   if (page === 1) {
     const shells = await loadShells();
     const home = await homeDir().catch(() => "your user folder");
-    return `<p><b>Your shell</b></p><select class="wel-shell">${shells.map((s) => `<option value="${esc(s.id)}"${(choice.shell ?? shells[0]?.id) === s.id ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select>
+    // "Default" keeps the setting empty (PowerShell 7 if installed, else Windows PowerShell); a custom exe path set in muxbird.json stays selectable, so Next never changes it
+    const cur = choice.shell ?? "";
+    const opts = [{ id: "", name: "Default" }, ...shells, ...(cur && !shells.some((s) => s.id === cur) ? [{ id: cur, name: cur }] : [])];
+    return `<p><b>Your shell</b></p><select class="wel-shell">${opts.map((s) => `<option value="${esc(s.id)}"${cur === s.id ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select>
       <p><b>Start folder for new workspaces</b></p><div class="set-inline"><input class="wel-folder" type="text" placeholder="${esc(home)}" value="${esc(choice.folder ?? "")}"><button class="set-btn wel-browse">Browse…</button></div>`;
   }
   if (page === 2) {
@@ -76,7 +79,7 @@ async function render() {
 /** Remembers the current page's choices (nothing is written yet). */
 function keep() {
   const shell = root.querySelector<HTMLSelectElement>(".wel-shell");
-  if (shell) choice.shell = shell.value;
+  if (shell) choice.shell = shell.value || null;
   const updates = root.querySelector<HTMLInputElement>(".wel-updates");
   if (updates) choice.updates = updates.checked;
   const folder = root.querySelector<HTMLInputElement>(".wel-folder");

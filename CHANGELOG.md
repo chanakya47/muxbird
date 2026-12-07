@@ -3,6 +3,26 @@
 All notable changes to Muxbird are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.10.1] — Fixes
+
+### Fixed
+- Fast or many terminals printing at once no longer grow memory without limit or freeze the window and `mb`: output is
+  now paced to what the window has drawn, with a bounded backlog while the window is minimised.
+- Palette commands that open nothing (layouts, font size, tab commands and others) no longer leave the keyboard focus
+  nowhere, so typing is not lost.
+- "Check for updates" now shows its answer at once, even while the Claude-hooks notice is open (it came back after OK).
+- A new blank browser tab no longer shows a spinner for ever.
+- Dropping a tab onto a top-row tab strip now moves or reorders it, instead of always snapping to the window edge.
+- A session file that is not valid UTF-8 is now kept as `session.corrupt-…` instead of being skipped and overwritten.
+- Git no longer shows non-English file names in quotes, a session from a newer Muxbird is kept on downgrade, a folder
+  with an apostrophe no longer breaks the PowerShell integration, an uninstalled custom shell no longer breaks restoring
+  the other workspaces (the pane says why it could not start), a rejected browser address no longer shows an error banner,
+  dragging a tab or a workspace row is no longer cancelled by agent updates or Alt+Tab, folders like "C# stuff" open
+  correctly, double-clicking Spawn no longer starts two spawns, and a shell that stops reading its input no longer
+  blocks the other terminals.
+- An npm-installed `claude.cmd` is found by Dispatch; the palette, find bar and settings no longer fail on a full
+  storage, an empty number box or a closed terminal.
+
 ## [1.10.0] — Simple Dispatch
 
 ### Added

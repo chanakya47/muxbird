@@ -38,8 +38,15 @@ pub fn save_in(dir: &Path, json: &str) -> Result<(), String> {
     let main = dir.join("session.json");
     let tmp = dir.join("session.json.tmp");
     fs::write(&tmp, json).map_err(|e| format!("write failed: {e}"))?;
-    if main.exists() && validate(&fs::read_to_string(&main).unwrap_or_default()).is_ok() {
-        let _ = fs::copy(&main, dir.join("session.bak.json")); // the previous good snapshot
+    match validate(&fs::read_to_string(&main).unwrap_or_default()) {
+        Ok(_) => {
+            let _ = fs::copy(&main, dir.join("session.bak.json")); // the previous good snapshot
+        }
+        // written by a newer Muxbird (a downgrade): load left it alone, so the first save must not destroy it
+        Err(Invalid::TooNew(v)) => {
+            let _ = fs::copy(&main, dir.join(format!("session.v{v}.json")));
+        }
+        Err(Invalid::Corrupt(_)) => {}
     }
     fs::rename(&tmp, &main).map_err(|e| format!("rename failed: {e}"))
 }
@@ -48,7 +55,10 @@ pub fn save_in(dir: &Path, json: &str) -> Result<(), String> {
 pub fn load_from(dir: &Path, stamp: &str, warn: &mut dyn FnMut(String)) -> Option<String> {
     for name in ["session.json", "session.bak.json"] {
         let path = dir.join(name);
-        let Ok(text) = fs::read_to_string(&path) else { continue };
+        // bytes, not read_to_string: a file that isn't valid UTF-8 (saved as UTF-16 by an editor, a damaged disk) must be
+        // kept as session.corrupt-..., not skipped and then overwritten by the next save
+        let Ok(bytes) = fs::read(&path) else { continue };
+        let text = String::from_utf8_lossy(&bytes).into_owned();
         match validate(&text) {
             Ok(_) => return Some(text),
             Err(Invalid::TooNew(v)) => {
@@ -167,6 +177,18 @@ mod tests {
     }
 
     #[test]
+    fn a_file_that_is_not_utf8_is_kept_not_overwritten() {
+        let d = temp("utf8");
+        fs::write(d.join("session.json"), [0xff, 0xfe, b'{', 0, b'}', 0]).unwrap(); // UTF-16 with a BOM
+        let mut warnings = vec![];
+        assert_eq!(load_from(&d, "T", &mut |w| warnings.push(w)), None);
+        assert!(d.join("session.corrupt-T.json").exists());
+        assert_eq!(fs::read(d.join("session.corrupt-T.json")).unwrap(), [0xff, 0xfe, b'{', 0, b'}', 0]);
+        assert_eq!(warnings.len(), 1);
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
     fn corrupt_everything_starts_fresh() {
         let d = temp("fresh");
         fs::write(d.join("session.json"), r#"{"schemaVersion":1}"#).unwrap(); // no workspaces
@@ -187,6 +209,10 @@ mod tests {
         assert_eq!(load_from(&d, "T", &mut |w| warnings.push(w)), None);
         assert_eq!(fs::read_to_string(d.join("session.json")).unwrap(), newer); // left alone
         assert!(warnings[0].contains("schemaVersion 2"));
+        // Run 23: the first save after that used to overwrite the newer file; it is kept next to it now
+        save_in(&d, A).unwrap();
+        assert_eq!(fs::read_to_string(d.join("session.v2.json")).unwrap(), newer);
+        assert_eq!(fs::read_to_string(d.join("session.json")).unwrap(), A);
         fs::remove_dir_all(&d).unwrap();
     }
 }

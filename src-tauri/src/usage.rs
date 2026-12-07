@@ -55,6 +55,7 @@ struct FileState {
     claude: HashMap<String, (String, Tokens)>, // message id → (model, usage)
     codex_model: String,
     codex_total: Option<Tokens>,
+    used: Option<std::time::Instant>, // last read, for pruning
 }
 impl FileState {
     fn feed_line(&mut self, kind: &str, line: &[u8]) {
@@ -109,21 +110,36 @@ impl FileState {
 
 static FILES: Mutex<Option<HashMap<PathBuf, FileState>>> = Mutex::new(None);
 
+const CHUNK: u64 = 4 * 1024 * 1024; // a huge session file is read in parts, never all at once
+const MAX_LINE: usize = 16 * 1024 * 1024; // a "line" longer than this is junk: dropped, not buffered for ever
+const KEEP: Duration = Duration::from_secs(600); // a file not read for 10 minutes leaves the cache
+
 /// Reads what was appended since the last call and returns the file's totals.
 fn read_usage(kind: &str, path: &Path) -> Option<Usage> {
+    read_usage_in(kind, path, CHUNK)
+}
+
+fn read_usage_in(kind: &str, path: &Path, chunk: u64) -> Option<Usage> {
     let mut guard = FILES.lock().ok()?;
     let files = guard.get_or_insert_with(HashMap::new);
+    if files.len() > 16 {
+        files.retain(|p, s| p == path || s.used.is_some_and(|u| u.elapsed() < KEEP)); // the cache never grows for ever
+    }
     let mut f = std::fs::File::open(path).ok()?;
     let len = f.metadata().ok()?.len();
     let st = files.entry(path.to_path_buf()).or_default();
+    st.used = Some(std::time::Instant::now());
     if len < st.offset {
-        *st = FileState::default(); // rewritten: start over
+        *st = FileState { used: st.used, ..FileState::default() }; // rewritten: start over
     }
-    if len > st.offset {
+    while st.offset < len {
         f.seek(SeekFrom::Start(st.offset)).ok()?;
         let mut buf = Vec::new();
-        f.take(len - st.offset).read_to_end(&mut buf).ok()?;
-        st.offset = len;
+        f.try_clone().ok()?.take((len - st.offset).min(chunk)).read_to_end(&mut buf).ok()?;
+        if buf.is_empty() {
+            break;
+        }
+        st.offset += buf.len() as u64;
         let mut data = std::mem::take(&mut st.partial);
         data.extend_from_slice(&buf);
         let mut start = 0;
@@ -133,7 +149,9 @@ fn read_usage(kind: &str, path: &Path) -> Option<Usage> {
                 start = i + 1;
             }
         }
-        st.partial = data[start..].to_vec(); // a line still being written
+        if data.len() - start <= MAX_LINE {
+            st.partial = data[start..].to_vec(); // a line still being written
+        }
     }
     Some(st.usage(path))
 }
@@ -257,6 +275,22 @@ mod tests {
         assert_eq!(read_usage("claude", &f).unwrap().by_model["claude-sonnet-5-5"].output, 9);
         std::fs::write(&f, format!("{first}{a}{b}\n")).unwrap();
         assert_eq!(read_usage("claude", &f).unwrap().by_model["claude-sonnet-5-5"].output, 10);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_big_file_is_read_in_parts_and_gives_the_same_totals() {
+        let dir = std::env::temp_dir().join(format!("muxbird-usage-big-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (dir.join("a.jsonl"), dir.join("b.jsonl"));
+        let lines: String = (0..50).map(|i| format!("{{\"type\":\"assistant\",\"message\":{{\"id\":\"m{i}\",\"model\":\"claude-x\",\"usage\":{{\"input_tokens\":1,\"output_tokens\":2}}}}}}
+")).collect();
+        std::fs::write(&a, &lines).unwrap();
+        std::fs::write(&b, &lines).unwrap();
+        let whole = read_usage_in("claude", &a, u64::MAX).unwrap().by_model;
+        let parts = read_usage_in("claude", &b, 37).unwrap().by_model; // chunks that cut lines (and characters) anywhere
+        assert_eq!(whole, parts);
+        assert_eq!(parts["claude-x"].output, 100);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

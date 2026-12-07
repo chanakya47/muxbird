@@ -93,8 +93,12 @@ loadConfig().then(() => {
 }).then(async (restored) => {
   // started with a folder (`muxbird.exe C:\code`, Explorer): a workspace there, after the restored session
   const folder = await invoke<string | null>("launch_folder").catch(() => null);
-  if (folder) await openFolderWorkspace(folder);
-  else if (!restored) await createWorkspace();
+  try {
+    if (folder) await openFolderWorkspace(folder);
+    else if (!restored) await createWorkspace();
+  } catch (e) {
+    logError("startup workspace", e); // saving, queues and the Dispatch watcher must still start
+  }
   startSessionSaving();
   announcePaused();
   startQueueRunner();

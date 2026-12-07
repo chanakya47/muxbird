@@ -7,14 +7,18 @@ import { allSurfaces, tabLabel } from "./panes";
 import { ensureMainFocus, setOverlay } from "./browser";
 import { fuzzyFilter } from "./fuzzy";
 import { openLabel, pastChats, resume } from "./chattree";
+import { logError } from "./log";
 
-type Item = { id: string; label: string; hint: string; run(): void };
+type Item = { id: string; label: string; hint: string; run(): unknown };
 type Mode = "commands" | "workspaces";
 
 const RECENT_KEY = "muxbird.palette.recent";
-const recent = (): string[] => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); } catch { return []; } };
+const recent = (): string[] => {
+  try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; }
+};
 function remember(id: string) {
-  localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recent().filter((x) => x !== id)].slice(0, 5)));
+  // a full or blocked storage must never stop the command from running
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recent().filter((x) => x !== id)].slice(0, 5))); } catch { /* not remembered */ }
 }
 
 const root = document.createElement("div");
@@ -92,8 +96,18 @@ function choose() {
   closePalette(false);
   if (!it) return refocusCurrent();
   if (mode === "commands") remember(it.id);
-  it.run();
+  // a command that focuses nothing (a layout, a notice, a dialog) must not leave typing going nowhere
+  const settle = () => { if (!paletteOpen() && needsRefocus(document.activeElement)) refocusCurrent(); };
+  try {
+    const r: unknown = it.run();
+    if (r && typeof (r as Promise<unknown>).catch === "function") (r as Promise<unknown>).catch((e) => logError(`palette ${it.id}`, e, "warn")).finally(() => setTimeout(settle, 0));
+    else setTimeout(settle, 0);
+  } catch (e) { logError(`palette ${it.id}`, e, "warn"); setTimeout(settle, 0); }
+  setTimeout(settle, 400); // layouts and new tabs finish after the command returns
 }
+
+/** Nothing (or only the page body) holds focus: keys would be lost. An overlay or a terminal always holds it itself. */
+export const needsRefocus = (a: Element | null) => !a || a === document.body;
 
 export const paletteOpen = () => !root.hidden;
 

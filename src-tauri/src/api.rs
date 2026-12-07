@@ -101,9 +101,11 @@ fn next_instance() -> Option<NamedPipeServer> {
 async fn serve(app: AppHandle, pipe: NamedPipeServer) {
     let (read, mut write) = tokio::io::split(pipe);
     let mut line = String::new();
-    let response = match BufReader::new(read.take(MAX_REQUEST)).read_line(&mut line).await {
-        Ok(_) => handle(&app, &line).await,
-        Err(e) => json!({ "ok": false, "error": format!("read failed: {e}") }),
+    // a program that connects and never sends a line must not hold this task and pipe instance for ever
+    let response = match tokio::time::timeout(TIMEOUT, BufReader::new(read.take(MAX_REQUEST)).read_line(&mut line)).await {
+        Ok(Ok(_)) => handle(&app, &line).await,
+        Ok(Err(e)) => json!({ "ok": false, "error": format!("read failed: {e}") }),
+        Err(_) => json!({ "ok": false, "error": "no request received" }),
     };
     let mut out = response.to_string();
     out.push('\n');

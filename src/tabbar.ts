@@ -5,14 +5,15 @@ import {
   closeSurface, locatePane, locateSurface, moveSurfaceTo, moveSurfaceToWorkspace, splitWithSurface, newTab, renameSurface, selectTab, refocusCurrent, type Workspace,
 } from "./workspaces";
 import { openPlusMenu } from "./plusmenu";
-import { previewRect, rootEdge, splitFor, zoneOf, type Rect } from "./dropzone";
+import { edgeFor, previewRect, splitFor, zoneOf, type Rect } from "./dropzone";
 import { AGENT_INFO } from "./agents";
 
 let editing: string | null = null; // surface being renamed inline (don't redraw its bar meanwhile)
+let pressing = false; // a tab is pressed or dragged: rebuilding the bar would drop its pointer capture and cancel the drag
 
 export function renderTabBar(ws: Workspace, pane: Pane) {
   const bar = pane.el.querySelector<HTMLElement>(".tabbar");
-  if (!bar || (editing && pane.surfaces.some((s) => s.id === editing))) return;
+  if (!bar || pressing || (editing && pane.surfaces.some((s) => s.id === editing))) return;
   // Rebuild only when something shown changed: replacing a tab mid-click would drop its pointer capture
   // (e.g. pressing a tab in an inactive pane activates the pane first, which re-syncs its bar).
   const sig = JSON.stringify(pane.surfaces.map((s) => [s.id, tabLabel(s), s.id === pane.activeSurfaceId, s.unread > 0, s.kind === "browser" && s.loading, s.agent?.kind, s.agent?.state]));
@@ -71,6 +72,7 @@ function makeTab(ws: Workspace, pane: Pane, s: Surface): HTMLElement {
 
 function dragOrClick(down: PointerEvent, tab: HTMLElement, ws: Workspace, pane: Pane, s: Surface) {
   tab.setPointerCapture(down.pointerId);
+  pressing = true;
   let ghost: HTMLElement | null = null;
   let preview: HTMLElement | null = null;
   let drop: Drop | null = null;
@@ -99,6 +101,7 @@ function dragOrClick(down: PointerEvent, tab: HTMLElement, ws: Workspace, pane: 
     const d = drop ?? dropAt(e.clientX, e.clientY, s, pane);
     finish();
     if (d) d.run();
+    else renderTabBar(ws, pane); // dropped nowhere: catch up with what changed during the drag
   };
   const esc = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return;
@@ -107,6 +110,7 @@ function dragOrClick(down: PointerEvent, tab: HTMLElement, ws: Workspace, pane: 
     cancel();
   };
   const detach = () => {
+    pressing = false; // before the click's selectTab / the drop's move re-renders the bar
     tab.removeEventListener("pointermove", move);
     tab.removeEventListener("pointerup", up);
     tab.removeEventListener("lostpointercapture", cancel);
@@ -120,7 +124,7 @@ function dragOrClick(down: PointerEvent, tab: HTMLElement, ws: Workspace, pane: 
     document.body.classList.remove("tab-dragging");
     setOverlay("tab-drag", false);
   };
-  const cancel = () => { detach(); finish(); };
+  const cancel = () => { detach(); finish(); renderTabBar(ws, pane); };
   tab.addEventListener("pointermove", move);
   tab.addEventListener("pointerup", up);
   tab.addEventListener("lostpointercapture", cancel);
@@ -142,7 +146,7 @@ function dropAt(x: number, y: number, s: Surface, from: Pane): Drop | null {
   }
   const area = document.querySelector<HTMLElement>(".ws-container.active")?.getBoundingClientRect();
   if (!area || x < area.left || x > area.right || y < area.top || y > area.bottom) return null;
-  const edge = rootEdge(area, x, y);
+  const edge = edgeFor(area, x, y, !!under.closest(".tabbar"));
   if (edge) {
     const { dir, first } = splitFor(edge);
     return { rect: previewRect(edge, area, true), label: "snap to the window edge", run: () => { splitWithSurface(s.id, null, dir, first); } };

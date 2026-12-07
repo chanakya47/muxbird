@@ -6,7 +6,8 @@ import { SerializeAddon } from "@xterm/addon-serialize";
 import { SearchAddon } from "@xterm/addon-search";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { invoke, Channel } from "@tauri-apps/api/core";
-import { fire } from "./log";
+import { OutputFlow } from "./flow";
+import { fire, logError } from "./log";
 import { luminance } from "./apptheme";
 import { loadShells, resolveShell } from "./shells";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -273,22 +274,42 @@ export async function createTerminal(
   async function shiftEnter() {
     if (!spawned) return write("\r");
     held = [];
-    const claude = await invoke<boolean>("pty_runs_claude", { id: spawned }).catch(() => false);
-    const seq = claude ? "\x1b[13;2u" : win32Input ? "\x1b[13;28;13;1;16;1_\x1b[13;28;13;0;16;1_" : "\r";
-    await invoke("pty_write", { id: spawned, data: seq });
-    const rest = held;
-    held = null;
-    for (const d of rest) write(d);
+    try {
+      const claude = await invoke<boolean>("pty_runs_claude", { id: spawned }).catch(() => false);
+      const seq = claude ? "\x1b[13;2u" : win32Input ? "\x1b[13;28;13;1;16;1_\x1b[13;28;13;0;16;1_" : "\r";
+      await invoke("pty_write", { id: spawned, data: seq });
+    } catch (e) {
+      logError("shift+enter", e, "warn"); // a failed write must not leave every later key waiting in `held`
+    } finally {
+      const rest = held;
+      held = null;
+      for (const d of rest ?? []) write(d);
+    }
   }
   const onData = new Channel<ArrayBuffer>();
+  // flow control (flow.ts): the shell side waits for acknowledgements, so output never piles up in the page
+  const flow = new OutputFlow((bytes) => { if (!spawned) return false; fire("pty_ack", { id: spawned, bytes }); return true; }, () => document.hidden);
+  const onHidden = () => { if (document.hidden) flow.becameHidden(); };
+  document.addEventListener("visibilitychange", onHidden);
   onData.onmessage = (buf) => {
-    term.write(new Uint8Array(buf));
+    term.write(new Uint8Array(buf), flow.arrive(buf.byteLength));
     hooks.onOutput?.(buf.byteLength);
   };
   const { shell, shellArgs } = resolveShell(shellSpec ?? cfg().terminal.shell, cfg().terminal.shellArgs, await loadShells());
-  const ptyId = await invoke<string>("pty_spawn", {
-    cols: term.cols, rows: term.rows, cwd: cwd || null, workspaceId, surfaceId, onData, shell, shellArgs,
-  });
+  let ptyId: string;
+  try {
+    ptyId = await invoke<string>("pty_spawn", {
+      cols: term.cols, rows: term.rows, cwd: cwd || null, workspaceId, surfaceId, onData, shell, shellArgs,
+    });
+  } catch (e) {
+    // no shell: release what was built (the terminal, its WebGL context, the channel) instead of leaving it open for ever
+    onData.onmessage = () => {};
+    (onData as unknown as { cleanupCallback(): void }).cleanupCallback();
+    document.removeEventListener("visibilitychange", onHidden);
+    setWebgl(false);
+    term.dispose();
+    throw e;
+  }
   spawned = ptyId;
   for (const data of early.splice(0)) fire("pty_write", { id: ptyId, data });
 
@@ -341,6 +362,7 @@ export async function createTerminal(
       // until an "end" message arrives, which a killed pty may never send: release it here.
       onData.onmessage = () => {};
       (onData as unknown as { cleanupCallback(): void }).cleanupCallback();
+      document.removeEventListener("visibilitychange", onHidden);
     },
   };
 }
