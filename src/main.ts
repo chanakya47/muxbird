@@ -11,6 +11,7 @@ import { installGlobalHandlers, logError } from "./log";
 import { showProblem } from "./problems";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { windowTitle } from "./panes";
+import { initTitleBar, setTitleText } from "./titlebar";
 installGlobalHandlers(showProblem);
 listen<string>("app-problem", (e) => showProblem(e.payload)); // a Rust panic
 import { loadShells } from "./shells";
@@ -35,7 +36,9 @@ import { cfg } from "./configmodel";
 import { loadConfig, startConfigWatch, refreshTerminals, firstRun } from "./config";
 import { checkClaudeHooks } from "./hooksnotice";
 import { maybeWelcome } from "./welcome";
+import "./refresh.css"; // last: its rules win over the older stylesheets (styles.css, dispatch.css)
 
+initTitleBar();
 const main = document.getElementById("terminals")!;
 initSidebar(document.getElementById("sidebar")!);
 setContainer(main);
@@ -53,6 +56,7 @@ setOnChange(() => {
   const title = windowTitle(ws?.name, ws && currentSurface(ws));
   if (title !== shownTitle) {
     shownTitle = title;
+    setTitleText(title);
     getCurrentWindow().setTitle(title).catch((e) => logError("setTitle", e, "warn"));
   }
   scheduleSync(); // a sidebar re-render can shift the layout under a browser webview

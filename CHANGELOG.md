@@ -3,6 +3,27 @@
 All notable changes to Muxbird are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.11.0] — UI refresh
+
+### Changed
+- **A fresh look.** Two designed themes, Dark and Light (the other four keep working and share the new shapes and spacing),
+  one accent colour, rounded cards for every dialog and panel, one set of buttons, one type scale, one icon set (Lucide)
+  and small 150 ms fades that respect Windows "reduce animations".
+- **A menu bar in the title bar** (File, Edit, View, Panes, Agents, Browser, Help), each item with its shortcut. `Alt`
+  opens it; arrows, Enter and Esc work. Every item runs something Muxbird already did.
+- **Sidebar workspaces are soft rounded pills** with a colour dot, a calm attention badge and the folder's own name at
+  the end of the path.
+- **Big clear numbers** in the usage dashboard, and empty lists (usage, activity, notifications) say what to do next
+  with one button.
+- Rounded window corners on Windows 11.
+
+### Fixed
+- **A notification, its badge and the chat title could appear on the wrong workspace** when several workspaces ran
+  Claude in different folders: chats run by Claude's background service report the terminal that started the service.
+  Muxbird now uses the hook's own session and folder to find the right terminal.
+- A `muxbird.json` or session file saved with a UTF-8 byte-order mark (PowerShell 5, some editors) is read normally
+  instead of being ignored.
+
 ## [1.10.1] — Fixes
 
 ### Fixed

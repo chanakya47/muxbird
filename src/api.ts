@@ -9,7 +9,7 @@ import { pastChats } from "./chattree";
 // Surface ids are the PTY ids — the same value as $env:MUXBIRD_SURFACE_ID in the shell.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { isAgentKind } from "./agents";
+import { hookSurface, isAgentKind } from "./agents";
 import { sumUsage } from "./usage";
 import { openReview, spawnAgents } from "./spawn";
 import { dispatchStatus, specFromCli, startDispatch } from "./dispatch";
@@ -58,7 +58,14 @@ const NO_TARGET = "no target (run inside Muxbird or pass --surface/--pane/--work
 
 function caller(req: Req) {
   const id = str(req.callerPane);
-  return id ? locateSurface(id) : null;
+  if (!id) return null;
+  // a hook (`mb agent-hook`) sends who it is: it may run in another workspace's terminal environment (see hookSurface)
+  const h = req.args?.hook as { kind?: unknown; sessionId?: unknown; cwd?: unknown } | undefined;
+  if (h && typeof h === "object") {
+    const hit = hookSurface(workspaces.flatMap((w) => allSurfaces(w.root)), id, { kind: str(h.kind), sessionId: str(h.sessionId), cwd: str(h.cwd) });
+    if (hit) return locateSurface(hit.id);
+  }
+  return locateSurface(id);
 }
 
 /** --surface/--tab, else --pane (a pane → its current tab, or a surface id), else the caller surface. */

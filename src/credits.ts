@@ -31,4 +31,5 @@ export const CREDITS: [name: string, license: string][] = [
   ["@xterm/xterm", "MIT"],
   ["jsonc-parser", "MIT"],
   ["qrcode-generator", "MIT"],
+  ["Lucide icons (bundled as path data)", "ISC"],
 ];

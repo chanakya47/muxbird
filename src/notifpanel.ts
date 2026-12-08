@@ -2,6 +2,7 @@
 import { tabLabel, type Notif } from "./panes";
 import { focusSurface, locateSurface, markAllRead, workspaces, refocusCurrent } from "./workspaces";
 import { setOverlay } from "./browser";
+import { doAction, emptyState } from "./empty";
 
 export type HistoryItem = Notif & { id: string; read: boolean };
 
@@ -100,7 +101,7 @@ function ago(time: number): string {
 
 function renderList() {
   if (history.length === 0) {
-    list.innerHTML = `<div class="np-empty">No notifications</div>`;
+    list.replaceChildren(emptyState("bell", "No notifications. Agents tell you here when they need you.", "Open settings", doAction("openSettings", closePanel)));
     return;
   }
   list.replaceChildren(

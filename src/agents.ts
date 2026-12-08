@@ -89,3 +89,30 @@ export function titleWorking(title: string): boolean | null {
   const m = /^([✳✻✶✽✢·◐-◓⠀-⣿*])\s/.exec(title);
   return m ? m[1] !== "✳" : null;
 }
+
+type HookCand = { id: string; kind: string; exited: boolean; cwd: string; agent?: { kind: string; sessionId?: string; cwd?: string } | null; job?: { session?: string } };
+const norm = (p?: string) => (p ?? "").replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase();
+const near = (a: string, b: string) => !!a && !!b && (a === b || a.startsWith(b + "\\") || b.startsWith(a + "\\"));
+
+/** The terminal a hook really belongs to. `mb` knows only MUXBIRD_SURFACE_ID, but a chat run by Claude's background
+ *  service (agents view / `claude attach`) inherits that of the terminal which STARTED the service, so hooks of
+ *  several workspaces arrive with one workspace's id. The hook's own session id and folder say where it belongs:
+ *  1. the terminal already running that session; 2. else the caller, if the hook's folder fits it;
+ *  3. else the one other terminal of the same agent whose folder fits; 4. else the caller. */
+export function hookSurface<T extends HookCand>(all: T[], callerId: string, hook: { kind?: string; sessionId?: string; cwd?: string }): T | undefined {
+  const live = all.filter((s) => s.kind === "terminal" && !s.exited);
+  const caller = live.find((s) => s.id === callerId);
+  const sid = hook.sessionId;
+  if (sid) {
+    const has = (s: T) => s.agent?.sessionId === sid || s.job?.session === sid;
+    if (caller && has(caller)) return caller;
+    const own = live.find(has);
+    if (own) return own;
+  }
+  const c = norm(hook.cwd);
+  if (!c || !caller) return caller;
+  const fits = (s: T) => near(c, norm(s.agent?.cwd)) || near(c, norm(s.cwd));
+  if (fits(caller)) return caller;
+  const others = live.filter((s) => s !== caller && s.agent?.kind === hook.kind && fits(s));
+  return others.length === 1 ? others[0] : caller;
+}

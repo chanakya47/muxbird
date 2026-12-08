@@ -1,6 +1,6 @@
 // Self-check for the agent states. Run: node src/agents.test.ts
 import assert from "node:assert/strict";
-import { AGENT_INFO, nextAgent, since, titleWorking, type Agent } from "./agents.ts";
+import { AGENT_INFO, hookSurface, nextAgent, since, titleWorking, type Agent } from "./agents.ts";
 
 let a: Agent | null = null;
 a = nextAgent(a, { type: "process", kind: "claude" }, 1);
@@ -67,4 +67,28 @@ console.log("agents self-check: all assertions passed");
   h = nextAgent(h, { type: "hook", kind: "claude", event: "stop" }, 40)!;
   assert.deepEqual(h.hook, { state: "done", since: 40, promptAt: 10 });
   console.log("hook record self-check ok");
+}
+
+// hooks of a Claude chat run by Claude's background service carry the id of the terminal that STARTED the service:
+// five workspaces, the same agent in different folders (the user's real bug, 2026-12-08)
+{
+  const t = (id: string, cwd: string, sessionId?: string, extra: object = {}) => ({ id, kind: "terminal", exited: false, cwd, agent: { kind: "claude", sessionId, cwd }, ...extra });
+  const all = [t("mux", "D:\\Work\\cmux", "s-mux"), t("fa2", "D:\\Work\\FA Agent 2", "s-fa2"), t("web", "D:\\Work\\Career\\resume-website"), t("idea", "D:\\Work\\STARTUP-IDEA"), { ...t("ws1", "C:\\Users\\me"), agent: null }];
+  const pick = (caller: string, h: object) => hookSurface(all, caller, h)?.id;
+  // MuxBird's chat, hook environment says FA Agent 2: its session is known -> MuxBird
+  assert.equal(pick("fa2", { kind: "claude", sessionId: "s-mux", cwd: "D:\\Work\\cmux" }), "mux");
+  // a session not seen yet: the folder decides (case, slashes, sub-folder)
+  assert.equal(pick("fa2", { kind: "claude", sessionId: "new", cwd: "d:/work/CMUX/src" }), "mux");
+  assert.equal(pick("fa2", { kind: "claude", sessionId: "new2", cwd: "D:\\Work\\STARTUP-IDEA" }), "idea");
+  // the right terminal stays; a new session in the right folder stays (a /clear); no info or no match -> the caller
+  assert.equal(pick("fa2", { kind: "claude", sessionId: "s-fa2", cwd: "D:\\Work\\FA Agent 2" }), "fa2");
+  assert.equal(pick("fa2", { kind: "claude", sessionId: "after-clear", cwd: "D:\\Work\\FA Agent 2" }), "fa2");
+  assert.equal(pick("fa2", { kind: "claude" }), "fa2");
+  assert.equal(pick("fa2", { kind: "claude", sessionId: "x", cwd: "E:\\nowhere" }), "fa2");
+  // two terminals in one folder = ambiguous: stay; another agent never takes it; closed terminals are skipped
+  assert.equal(hookSurface([t("a", "C:\\x"), t("b", "C:\\y"), t("c", "C:\\y")], "a", { kind: "claude", cwd: "C:\\y" })?.id, "a");
+  assert.equal(hookSurface([t("a", "C:\\x"), { ...t("b", "C:\\y"), agent: { kind: "codex", cwd: "C:\\y" } }], "a", { kind: "claude", cwd: "C:\\y" })?.id, "a");
+  assert.equal(hookSurface([t("a", "C:\\x"), t("b", "C:\\y", "s-b", { exited: true })], "a", { kind: "claude", sessionId: "s-b", cwd: "C:\\y" })?.id, "a");
+  assert.equal(hookSurface(all, "gone", { kind: "claude", cwd: "D:\\Work\\cmux" }), undefined);
+  console.log("hook routing self-check ok");
 }

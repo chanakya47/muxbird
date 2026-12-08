@@ -1,6 +1,6 @@
 [package]
 name = "muxbird"
-version = "1.10.1"
+version = "1.11.0"
 description = "A Tauri App"
 authors = ["The Muxbird Authors"]
 edition = "2024"
@@ -30,7 +30,7 @@ sysinfo = { version = "0.40.4", default-features = false, features = ["system"] 
 tauri-plugin-notification = "2"
 tokio = { version = "1.54.1", features = ["net", "io-util", "sync", "time"] }
 webview2-com = "0.39.1"
-windows = { version = "0.62", features = ["Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security", "Win32_Security_Authorization", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Networking_WinHttp", "Win32_System_DataExchange"] }
+windows = { version = "0.62", features = ["Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security", "Win32_Security_Authorization", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Networking_WinHttp", "Win32_System_DataExchange", "Win32_Graphics_Dwm"] }
 rfd = { version = "0.17", default-features = false, features = ["common-controls-v6"] }   # the folder picker (not tauri-plugin-dialog: see src/folderpicker.ts)
 
 

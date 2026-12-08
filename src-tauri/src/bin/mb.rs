@@ -1050,11 +1050,13 @@ fn agent_hook(agent: &str, event: &str) {
         // the agent's state for the sidebar/navigator, and its session id (resume after a restart);
         // session-end = the user quit the agent normally, so it must not be resumed
         let session = if hook["session_id"].is_null() { &hook["conversationId"] } else { &hook["session_id"] };
-        let args = json!({ "kind": agent, "event": event, "sessionId": session, "cwd": hook["cwd"] });
+        let who = json!({ "kind": agent, "sessionId": session, "cwd": hook["cwd"] }); // where the hook really belongs (see hookSurface)
+        let args = json!({ "kind": agent, "event": event, "sessionId": session, "cwd": hook["cwd"], "hook": who });
         if !idle_reminder(&agent, &event, &hook) {
             let _ = request(&json!({ "cmd": "agent-event", "args": args, "caller_pane": surface }));
         }
-        if let Some((cmd, args)) = action {
+        if let Some((cmd, mut args)) = action {
+            args["hook"] = who;
             let _ = request(&json!({ "cmd": cmd, "args": args, "caller_pane": surface }));
         }
         let _ = tx.send(());

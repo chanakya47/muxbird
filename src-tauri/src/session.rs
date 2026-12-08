@@ -21,7 +21,7 @@ pub enum Invalid {
 
 /// Valid JSON object with a supported `schemaVersion` and a `workspaces` array.
 pub fn validate(text: &str) -> Result<Value, Invalid> {
-    let v: Value = serde_json::from_str(text).map_err(|e| Invalid::Corrupt(e.to_string()))?;
+    let v: Value = serde_json::from_str(crate::config::strip_bom(text)).map_err(|e| Invalid::Corrupt(e.to_string()))?;
     let version = v["schemaVersion"].as_u64().ok_or_else(|| Invalid::Corrupt("no schemaVersion".into()))?;
     if version > SCHEMA_VERSION {
         return Err(Invalid::TooNew(version));

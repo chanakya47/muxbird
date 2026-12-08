@@ -5,6 +5,7 @@ import { cfg } from "./configmodel";
 import { createOverlay, button, h } from "./overlay";
 import { buckets, sinceFirst, codexLimits, countdown, currentWindow, groupRows, money, short, sinceDays, sumRows, claudeUse, statsCache, dayKey, type By, type Group, type History, type Row } from "./usagehist";
 import { logError } from "./log";
+import { doAction, emptyState } from "./empty";
 
 let data: History | null = null;
 let days = 1;
@@ -155,7 +156,7 @@ function render() {
   const head = h("div", "dash-head");
   head.append(h("div", "ov-title", "Usage"), tabs, button("×", () => view.close(), "about-close"));
   const body: Element[] = [head, totals];
-  if (!rows.length && !use?.total) body.push(h("div", "dash-note", data.rows.length ? "Nothing in this period." : "No Claude Code or Codex session files found yet."));
+  if (!rows.length && !use?.total) body.push(emptyState("chart", data.rows.length ? "Nothing in this period." : "No Claude Code or Codex session files found yet.", "Start an agent", doAction("newSurface", () => view.close())));
   else {
     if (days !== 1) {
       const zero = { input: 0, output: 0, cacheWrite: 0, cacheWrite1h: 0, cacheRead: 0 };

@@ -17,14 +17,14 @@ export const ANSI_NAMES = [...names, ...names.map((n) => `bright ${n}`)];
 export const THEMES: Record<ThemeId, AppTheme> = {
   dark: {
     id: "dark", name: "Dark",
-    ui: { bg: "#1e1e1e", sidebar: "#181818", border: "#2a2a2a", text: "#e5e5e5", dim: "#929292", hover: "#252525", active: "#2f3542", accent: "#4a9eff", accentFg: "#06101f", ok: "#4ec96b", warn: "#e0a030", bad: "#f06c6c", idle: "#6b6b6b" },
+    ui: { bg: "#1e1e1e", sidebar: "#171719", border: "#2c2c30", text: "#e8e8ea", dim: "#9a9aa2", hover: "#26262a", active: "#2b3445", accent: "#5b9dff", accentFg: "#06101f", ok: "#4ec96b", warn: "#e0a030", bad: "#f06c6c", idle: "#6b6b72" },
     term: { background: "#1e1e1e", foreground: "#e5e5e5", cursor: "#e5e5e5", selection: "#3a4a63",
       ansi: ["#1e1e1e", "#e06c75", "#98c379", "#e5c07b", "#61afef", "#c678dd", "#56b6c2", "#d0d0d0", "#6b6b6b", "#ff7b86", "#b1e08a", "#f5d48b", "#7cc0ff", "#d68cf0", "#6ed0dc", "#ffffff"] },
   },
   light: {
     id: "light", name: "Light",
     // soft off-white, never pure #fff (1.9.0: the old Light was glaring); darker greys for UI text
-    ui: { bg: "#f1efe9", sidebar: "#e6e3db", border: "#c9c5ba", text: "#1a1a1a", dim: "#454545", hover: "#dcd9cf", active: "#cddcf0", accent: "#0b63c5", accentFg: "#ffffff", ok: "#1a7f37", warn: "#7a4f00", bad: "#c5221f", idle: "#6b6b6b" },
+    ui: { bg: "#f6f4ee", sidebar: "#ebe8e0", border: "#d4d0c5", text: "#1c1c1e", dim: "#55555c", hover: "#e3e0d7", active: "#d6e3f5", accent: "#0b63c5", accentFg: "#ffffff", ok: "#1a7f37", warn: "#7a4f00", bad: "#c5221f", idle: "#6b6b72" },
     term: { background: "#f4f2ec", foreground: "#24292e", cursor: "#0b63c5", selection: "#b6d4f5",
       ansi: ["#24292e", "#c5221f", "#1a7f37", "#8a5a00", "#0b63c5", "#8250df", "#0a7480", "#6e7781", "#57606a", "#b3261e", "#16692f", "#7a4f00", "#0a58ad", "#7544cc", "#086069", "#424a53"] },
   },

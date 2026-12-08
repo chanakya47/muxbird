@@ -15,11 +15,16 @@ pub fn config_path() -> Result<String, String> {
     Ok(path()?.to_string_lossy().into_owned())
 }
 
-/// The file's text, or None if it doesn't exist yet.
+/// A UTF-8 byte-order mark (PowerShell 5 `Set-Content -Encoding utf8`, some editors write one): not part of the text.
+pub fn strip_bom(s: &str) -> &str {
+    s.strip_prefix('\u{feff}').unwrap_or(s)
+}
+
+/// The file's text (without a BOM), or None if it doesn't exist yet.
 #[tauri::command]
 pub fn config_read() -> Result<Option<String>, String> {
     match std::fs::read_to_string(path()?) {
-        Ok(t) => Ok(Some(t)),
+        Ok(t) => Ok(Some(strip_bom(&t).to_string())),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.to_string()),
     }
@@ -77,7 +82,7 @@ pub fn theme_read(kind: String) -> Result<String, String> {
         format!("not found (looked in: {})", tried.join(", "))
     })?;
     let text = std::fs::read_to_string(found).map_err(|e| format!("{}: {e}", found.display()))?;
-    Ok(serde_json::json!({ "path": found.to_string_lossy(), "text": text }).to_string())
+    Ok(serde_json::json!({ "path": found.to_string_lossy(), "text": strip_bom(&text) }).to_string())
 }
 
 /// app.defaultWorkspacePath: does that folder exist?
@@ -98,7 +103,7 @@ pub fn config_write(text: String, expected: Option<String>) -> Result<(), String
 
 pub fn write_if_unchanged(p: &std::path::Path, text: &str, expected: Option<&str>) -> Result<(), String> {
     let current = match std::fs::read_to_string(p) {
-        Ok(t) => Some(t),
+        Ok(t) => Some(strip_bom(&t).to_string()), // config_read hands out the text without it, so compare like with like
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => return Err(e.to_string()),
     };
@@ -151,6 +156,19 @@ pub fn start_watch(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bom_is_not_part_of_the_text() {
+        assert_eq!(strip_bom("\u{feff}{}"), "{}");
+        assert_eq!(strip_bom("{}"), "{}");
+        let p = std::env::temp_dir().join(format!("mb-bom-test-{}", std::process::id())).join("muxbird.json");
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, "\u{feff}{\"a\":1}").unwrap();
+        write_if_unchanged(&p, "{\"a\":2}", Some("{\"a\":1}")).unwrap(); // the settings screen's text has no BOM
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "{\"a\":2}");
+        assert!(crate::session::validate("\u{feff}{\"schemaVersion\":1,\"workspaces\":[]}").is_ok());
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
 
     #[test]
     fn writes_only_over_the_expected_text() {

@@ -86,12 +86,12 @@ export interface TermHandle {
 }
 
 // Tauri clipboard plugin, not navigator.clipboard: WebView2 shows a permission prompt for reads.
-async function copySelection(term: Terminal) {
+export async function copySelection(term: Terminal) {
   const text = term.getSelection();
   if (text) await writeText(text);
 }
 
-async function paste(term: Terminal) {
+export async function paste(term: Terminal) {
   const text = await readText().catch(() => ""); // rejects when the clipboard holds no text
   if (text) term.paste(text);
 }

@@ -58,7 +58,7 @@ pub fn claude_hooks_status() -> Value {
     let own = own_mb().unwrap_or_default();
     let hooks = settings_path()
         .and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .and_then(|t| serde_json::from_str::<Value>(crate::config::strip_bom(&t)).ok())
         .map(|s| hook_paths(&s))
         .unwrap_or_default();
     let needs_fix = !hooks.is_empty() && hooks.iter().any(|p| !same_file(p, &own) || !Path::new(p).is_file());

@@ -284,7 +284,7 @@ function check(path: string, v: unknown, def: unknown, warnings: string[]): unkn
 const OLD_TREE_LINE = /"chatTree": "expanded"( {11}\/\/ chats under each workspace)/;
 
 export function parseConfig(text: string): Result {
-  const stripped = stripJsonc(text.replace(OLD_TREE_LINE, '"chatTree": "collapsed"$1'));
+  const stripped = stripJsonc(text.replace(/^﻿/, "").replace(OLD_TREE_LINE, '"chatTree": "collapsed"$1'));
   let raw: unknown;
   try {
     raw = stripped.trim() ? JSON.parse(stripped) : {};

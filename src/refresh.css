@@ -1,0 +1,124 @@
+/* UI refresh (1.11.0, Run 26): Arc-style sidebar pills, Lightyear-style cards and numbers, empty states, one button
+   style. Loaded after styles.css; theme variables and tokens.css only (no hard-coded colours). Never touches the
+   terminal itself. */
+
+/* --- buttons: one style everywhere (Dispatch, banner, notice, settings, dialogs) ------------------------------- */
+.set-btn, #notice button, #banner button, .dwin-btn, .dp-add, .q-tools button, .snap-tools button, .empty-state button {
+  height: 28px; padding: 0 12px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--card); color: var(--text); border: 1px solid var(--card-border); border-radius: var(--r-md);
+  font: inherit; font-size: var(--fs-sm); cursor: pointer; white-space: nowrap;
+}
+.set-btn:hover, #notice button:hover, #banner button:hover, .dwin-btn:hover, .dp-add:hover, .q-tools button:hover, .snap-tools button:hover, .empty-state button:hover {
+  background: var(--item-hover); border-color: var(--accent);
+}
+.dash-tabs .set-btn.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.dp-add { min-width: 28px; padding: 0; border-radius: var(--r-pill); }
+.dwin-link { text-decoration: none; }
+.dwin-link:hover { text-decoration: underline; }
+
+/* banner: a calm strip in every theme, red/amber only for real problems */
+#banner { color: var(--text); background: color-mix(in srgb, var(--accent) 14%, var(--bg)); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: var(--s-2); }
+#banner.error { background: color-mix(in srgb, var(--bad) 20%, var(--bg)); }
+#banner.warning { background: color-mix(in srgb, var(--warn) 20%, var(--bg)); }
+#notice { border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
+
+/* --- sidebar: soft rounded pills, colour dot, calm badges ---------------------------------------------------- */
+.sidebar-header { padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3); gap: var(--s-1); }
+.sidebar-title { flex: 1; font-weight: 600; letter-spacing: 0.8px; }
+.side-toggle, .new-btn, .rail-new {
+  width: 28px; height: 28px; padding: 0; display: grid; place-items: center; flex: none;
+  background: none; border: 0; border-radius: var(--r-md); color: var(--text-dim); cursor: pointer;
+}
+.side-toggle:hover, .new-btn:hover, .rail-new:hover { background: var(--item-hover); color: var(--text); }
+.icon { display: block; flex: none; }
+.ws-list { padding: 0 var(--s-2) var(--s-2); }
+.ws-row {
+  padding: var(--s-2) var(--s-2) var(--s-2) 12px; margin-bottom: 2px; border-radius: var(--r-lg); border: 1px solid transparent;
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.ws-row.active { background: var(--item-active); border-color: var(--card-border); }
+.ws-row.colored, .ws-row.colored.active { box-shadow: none; }
+.ws-row.colored.active { background: color-mix(in srgb, var(--ws-color) 14%, var(--item-active)); }
+.ws-row.colored .ws-name::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: var(--s-2); border-radius: 50%; background: var(--ws-color); vertical-align: 1px; }
+.ws-line1 { align-items: center; gap: 6px; }
+.ws-name { flex: 1; min-width: 0; font-weight: 500; }
+.ws-index { min-width: 16px; padding: 0 5px; text-align: center; font-size: var(--fs-xs); line-height: 16px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.ws-badge { padding: 0 6px; font-size: var(--fs-xs); font-weight: 600; line-height: 16px; border-radius: var(--r-pill); color: var(--warn); background: color-mix(in srgb, var(--warn) 18%, transparent); }
+.ws-cwd { margin-top: 1px; }
+.ws-pill { border-radius: var(--r-pill); }
+.rail-ws { border-radius: var(--r-lg); }
+
+/* --- tabs and panes -------------------------------------------------------------------------------------- */
+.tab { min-width: 72px; padding: 0 var(--s-2) 0 10px; border-radius: var(--r-md) var(--r-md) 0 0; }
+.tab-new { width: 28px; padding: 0; text-align: center; font-size: var(--fs-lg); }
+.ws-container.multi .pane.active::after { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 75%, transparent); }
+.divider { flex-basis: 6px; background: color-mix(in srgb, var(--border) 60%, var(--bg)); }
+.browser-toolbar { background: var(--sidebar-bg); }
+.browser-url { background: var(--card); color: var(--text); border: 1px solid var(--card-border); border-radius: var(--r-pill); padding: 0 var(--s-3); height: 26px; }
+.browser-view { border-top: 1px solid var(--border); }
+
+/* --- cards: every dialog and panel --------------------------------------------------------------------------- */
+.dashboard, .dispatchpanel, .activitypanel, .about, .settings, .welcome, .queuepanel, .tplpanel, .sheet, .navigator, .closeask, .notif-panel, .spawn-form, .chat-menu {
+  border: 1px solid var(--card-border); border-radius: var(--r-lg); box-shadow: var(--shadow-lg);
+}
+.dashboard { padding: var(--s-3) var(--s-4) var(--s-4); }
+.dispatchpanel, .activitypanel { padding: var(--s-3) var(--s-4) var(--s-4); }
+.dp-body { gap: var(--s-2); }
+.dp-card, .snap-item, .dp-offer, .dwin-msg, .dp-warn, .q-item { background: var(--card); border: 1px solid var(--card-border); border-radius: var(--r-lg); padding: var(--s-2) 12px; }
+.dp-goal, .dp-title, .dp-instr, .dp-modelin, .snap-name, .dispatchpanel select, .activitypanel select { border-radius: var(--r-md); border-color: var(--card-border); }
+.dp-chip { background: var(--card); border-color: var(--card-border); }
+.dwin { border-color: var(--card-border); box-shadow: var(--shadow-lg); }
+.dwin-card { padding: var(--s-2) 12px; }
+.dp-state { border-radius: var(--r-pill); padding: 0 var(--s-2); }
+.about-head { padding: var(--s-3) var(--s-4); }
+.about-body { padding: var(--s-3) var(--s-4) var(--s-4); }
+.about a, .about-body a, .wel-page a, .dp-note a { color: var(--accent); text-decoration: none; }
+.about a:hover, .about-body a:hover, .wel-page a:hover { text-decoration: underline; }
+.about-credits > div { padding: var(--s-1) 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent); }
+.set-head { padding: var(--s-3) var(--s-4); }
+.set-nav { padding: var(--s-2); }
+.set-tab { border-radius: var(--r-lg); padding: var(--s-2) 12px; }
+.set-page { padding: var(--s-3) var(--s-4); }
+.set-row { gap: var(--s-3); padding: var(--s-2) 0; }
+.set-label { padding-right: var(--s-2); }
+.set-row input[type=text], .set-row input[type=number], .set-row select, .set-search {
+  box-sizing: border-box; height: 28px; width: 220px; min-width: 0; padding: 0 var(--s-2); border-radius: var(--r-md); border-color: var(--card-border);
+}
+.set-search { width: 100%; height: 32px; }
+.set-sub { margin: var(--s-4) 0 var(--s-1); font-weight: 600; }
+.wel-page { padding: var(--s-4); }
+.wel-hero { margin-bottom: var(--s-3); }
+.q-note { margin: var(--s-2) 0; }
+.np-item { border-radius: var(--r-lg); margin: 2px var(--s-1); }
+.nav-row { border-radius: var(--r-lg); }
+.nav-empty { padding: var(--s-4) var(--s-3); text-align: center; }
+
+/* Lightyear-style numbers: big bold figure, small grey label under it */
+.dash-totals { gap: 12px; margin: var(--s-3) 0; }
+.dash-card { background: var(--card); border: 1px solid var(--card-border); border-radius: var(--r-lg); padding: 12px var(--s-3); }
+.dash-card b { font-size: var(--fs-num); font-weight: 700; line-height: 1.15; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+.dash-card span { display: block; margin-top: 2px; }
+.dash-table { overflow-x: auto; max-width: 100%; }
+.dash-table table { min-width: 100%; }
+.dash-window { padding: 12px var(--s-3); background: var(--card); border: 1px solid var(--card-border); border-radius: var(--r-lg); }
+
+/* thin quiet scrollbars (not the OS ones) in dialogs and lists; the terminal's own is untouched */
+.dashboard, .dispatchpanel, .activitypanel, .about-credits, .set-page, .np-list, .act-list, .dwin, .ws-list, .dash-table, .sheet { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 25%, transparent) transparent; }
+
+/* --- empty states: a short line and one button ------------------------------------------------------------------ */
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); padding: var(--s-5) var(--s-3); text-align: center; color: var(--text-dim); }
+.empty-icon { color: var(--text-dim); opacity: 0.7; }
+.empty-text { max-width: 320px; font-size: var(--fs-md); line-height: 1.5; margin-bottom: var(--s-1); }
+
+/* --- motion: 150 ms, hover and dialogs only ---------------------------------------------------------------------- */
+@keyframes mb-pop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.dashboard, .dispatchpanel, .activitypanel, .about, .settings:not([hidden]), .welcome, .queuepanel, .tplpanel, .sheet, .navigator, .closeask, .notif-panel:not([hidden]), .dwin:not([hidden]) { animation: mb-pop var(--dur) var(--ease); }
+button, .ws-row, .tab, .palette-row, .ov-item, .np-item, .nav-row, .set-tab, .ctx-item { transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+
+/* the one primary action of a dialog (Start, Send…) is the accent button; secondary ones stay quiet */
+.set-btn.dp-primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+.set-btn.dp-primary:hover { background: var(--accent); filter: brightness(1.1); }
+.set-btn.dp-primary:disabled { opacity: 0.6; cursor: default; filter: none; }
+.dp-foot .dwin-link, .dp-tools .dwin-link { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: var(--r-md); color: var(--text-dim); }
+.dp-foot .dwin-link:hover, .dp-tools .dwin-link:hover { background: var(--item-hover); color: var(--text); text-decoration: none; }

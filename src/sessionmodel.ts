@@ -87,7 +87,7 @@ export const countPanes = (l: LayoutJson): number => ("pane" in l ? 1 : countPan
 
 /** Parses + validates a snapshot into a restore plan. Throws only if it isn't a snapshot at all. */
 export function planSnapshot(text: string): SnapshotJson {
-  const x = JSON.parse(text);
+  const x = JSON.parse(text.replace(/^﻿/, "")); // a BOM from an editor or PowerShell 5
   if (!isObj(x) || typeof x.schemaVersion !== "number") throw new Error("not a session snapshot");
   if (x.schemaVersion > SCHEMA_VERSION) throw new Error(`snapshot schemaVersion ${x.schemaVersion} is newer than ${SCHEMA_VERSION}`);
   if (!Array.isArray(x.workspaces)) throw new Error("snapshot has no workspaces");

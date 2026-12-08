@@ -191,7 +191,7 @@ fn portable_window_save(app: &AppHandle) {
 
 fn portable_window_restore(app: &AppHandle) {
     let (Some(file), Some(w)) = (portable_window_file(), app.get_webview_window("main")) else { return };
-    let Some(v) = std::fs::read_to_string(file).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) else { return };
+    let Some(v) = std::fs::read_to_string(file).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(config::strip_bom(&t)).ok()) else { return };
     let n = |k: &str| v[k].as_i64();
     if let (Some(x), Some(y), Some(width), Some(height)) = (n("x"), n("y"), n("width"), n("height")) {
         // only if it still lands on a screen (a USB stick moves between PCs and monitors)
@@ -248,6 +248,7 @@ pub fn run() {
                 portable_window_restore(app.handle());
             }
             hide_single_instance_window(app.handle());
+            round_corners(app.handle());
             api::start(app.handle().clone());
             config::start_watch(app.handle().clone());
             tray::create(app.handle())?;
@@ -373,6 +374,22 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+/// Windows 11: ask DWM for rounded corners (and its native shadow/border) on the undecorated main window.
+/// Windows 10 doesn't know the setting: the call fails and the corners stay square. A maximised window is square anyway.
+fn round_corners(app: &tauri::AppHandle) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
+    let Some(w) = app.get_webview_window("main") else { return };
+    let Ok(hwnd) = w.hwnd() else { return };
+    let pref = DWMWCP_ROUND;
+    // SAFETY: a valid HWND of our own window; `pref` outlives the call and the size matches its type
+    let r = unsafe { DwmSetWindowAttribute(HWND(hwnd.0), DWMWA_WINDOW_CORNER_PREFERENCE, &pref as *const _ as *const _, std::mem::size_of_val(&pref) as u32) };
+    if let Err(e) = r {
+        log::warn(&format!("rounded corners not available: {e}"));
+    }
+    let _ = w.set_shadow(true);
 }
 
 #[cfg(test)]

@@ -100,6 +100,7 @@ assert.deepEqual(colored.workspaces.map((w) => w.color), ["Teal", null, null, "#
   assert.equal(first({ agent: { kind: "skynet", cwd: "C:\\a" } }).agent, null);
   assert.equal(first({ agent: { kind: "gemini", sessionId: "bad id!", cwd: "" } }).agent, null);
 }
+assert.equal(planSnapshot("﻿" + JSON.stringify({ schemaVersion: 1, workspaces: [] })).workspaces.length, 0, "BOM snapshot");
 console.log("sessionmodel self-check: all assertions passed");
 
 // the chat tree's open/closed state survives a restart; older sessions simply have none

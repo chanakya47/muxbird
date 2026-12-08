@@ -4,6 +4,7 @@ import { cfg } from "./configmodel";
 import { dayOf, KIND_LABEL, listDays, readDay, type ActivityEvent } from "./activity";
 import { button, createOverlay, h } from "./overlay";
 import { focusSurface, locateSurface } from "./workspaces";
+import { doAction, emptyState } from "./empty";
 
 let timer: number | undefined;
 const panel = createOverlay("activity", "activitypanel", () => clearInterval(timer));
@@ -57,7 +58,10 @@ async function draw(force: boolean) {
     sel("All agents", [...new Set(all.map((e) => e.agent).filter(Boolean))], agentFilter, (v) => { agentFilter = v; }));
   const list = h("div", "act-list");
   const events = filterEvents(all, wsFilter, agentFilter);
-  if (!events.length) list.append(h("div", "dp-note", all.length ? "Nothing matches the filters." : "No activity recorded for this day."));
+  if (!events.length) {
+    list.append(all.length ? h("div", "dp-note", "Nothing matches the filters.")
+      : emptyState("activity", "No activity recorded for this day.", day === dayOf(Date.now()) ? "Open the command palette" : "Show today", day === dayOf(Date.now()) ? doAction("commandPalette", () => panel.close()) : () => { day = dayOf(Date.now()); void draw(true); }));
+  }
   for (const e of events) {
     const row = h("div", "act-row");
     const open = !!locateSurface(e.surface);

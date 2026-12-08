@@ -16,6 +16,12 @@ assert.deepEqual(JSON.parse(s), { a: "http://x/*not a comment*/", b: [1, 2], c: 
 assert.deepEqual(JSON.parse(stripJsonc(`{"x": [1, /* c */ ] , // t\n}`)), { x: [1] });
 
 // empty file / partial file → defaults filled in
+// a UTF-8 BOM (PowerShell 5, some editors) must not drop the settings (Run 25 bug)
+{
+  const bom = parseConfig("﻿" + `{ "theme": "light", "sidebar": { "width": 300 } }`);
+  assert.ok(bom.ok && bom.config.sidebar.width === 300, "BOM file is read");
+  assert.ok(parseConfig("﻿").ok, "a BOM alone = empty file");
+}
 const empty = parseConfig("");
 assert.ok(empty.ok && empty.config.terminal.fontSize === 14);
 const partial = parseConfig(`{ "terminal": { "fontSize": 16, "colors": { "background": "#000000" } }, "sidebar": { "width": 300 } }`);

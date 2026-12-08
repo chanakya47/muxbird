@@ -4,6 +4,7 @@ import {
 } from "./workspaces";
 import { sumUsage, usageLabel, usageNote } from "./usage";
 import { setOverlay } from "./browser";
+import { icon } from "./icons";
 import { WS_COLORS, colorValue } from "./colors";
 import { allPanes, allSurfaces, chatName } from "./panes";
 import { AGENT_INFO } from "./agents";
@@ -14,7 +15,7 @@ import { arrow, expanded, renderTree, startChatTree } from "./chattree";
 import { clampWidth, sidebarMode, toggleSidebar } from "./sidebarstate";
 import { updateConfig } from "./config";
 
-const PANEL_ICON = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.7" y="2.7" width="12.6" height="10.6" rx="1.8"/><path d="M6 2.9v10.2"/></svg>`;
+const PANEL_ICON = icon("panelLeft", 16, 1.75);
 let list: HTMLElement;
 let rail: HTMLElement;
 let editing: string | null = null;
@@ -28,10 +29,10 @@ export function initSidebar(root: HTMLElement) {
     <div class="sidebar-header">
       <button class="side-toggle" title="Hide sidebar (Ctrl+Shift+B)" aria-label="Toggle sidebar">${PANEL_ICON}</button>
       <span class="sidebar-title">Workspaces</span>
-      <button class="new-btn" title="New workspace (Ctrl+Shift+N)">+</button>
+      <button class="new-btn" title="New workspace (Ctrl+Shift+N)" aria-label="New workspace">${icon("plus", 16, 1.75)}</button>
     </div>
     <div class="ws-list"></div>
-    <div class="rail"><button class="side-toggle" title="Show sidebar (Ctrl+Shift+B)" aria-label="Toggle sidebar">${PANEL_ICON}</button><div class="rail-list"></div><button class="rail-new" title="New workspace (Ctrl+Shift+N)">+</button></div>
+    <div class="rail"><button class="side-toggle" title="Show sidebar (Ctrl+Shift+B)" aria-label="Toggle sidebar">${PANEL_ICON}</button><div class="rail-list"></div><button class="rail-new" title="New workspace (Ctrl+Shift+N)" aria-label="New workspace">${icon("plus", 16, 1.75)}</button></div>
     <div class="sidebar-edge" title="Drag to resize · double-click: default"></div>`;
   root.querySelectorAll(".side-toggle").forEach((b) => b.addEventListener("click", () => toggleSidebar()));
   rail = root.querySelector(".rail-list")!;
@@ -109,7 +110,8 @@ export function renderSidebar() {
       chatEl.hidden = !agents.length && !chatText && !queued;
       set(".ws-badge", unread ? `●${unread}` : "");
       set(".ws-index", i < 9 ? String(i + 1) : "");
-      set(".ws-cwd", active?.cwd ? shortenHome(active.cwd, home) : "");
+      set(".ws-cwd", active?.cwd ? tailPath(shortenHome(active.cwd, home)) : "");
+      row.querySelector<HTMLElement>(".ws-cwd")!.title = active?.cwd ?? "";
       renderPorts(row.querySelector<HTMLElement>(".ws-meta")!, ws, branch, ports);
       if (show.showUsage) {
         const u = sumUsage(surfaces.map((s) => (s.kind === "terminal" ? s.usage : null)), cfg().usage.prices);
@@ -138,6 +140,12 @@ export function renderSidebar() {
     }),
   );
   if (heldAt >= 0) list.querySelector(`.ws-row[data-id="${CSS.escape(heldRow!.dataset.id!)}"]`)?.querySelectorAll("button")[heldAt]?.focus();
+}
+
+/** "~\AppData\Local\Temp\work\proj one" -> "…\work\proj one": the folder you look for is at the end, not the start. */
+export function tailPath(p: string): string {
+  const parts = p.split(/[\\/]/).filter(Boolean);
+  return parts.length > 3 ? `…\\${parts.slice(-2).join("\\")}` : p;
 }
 
 /** The collapsed sidebar: one square per workspace (number or first letter, its colour, a dot when it needs you). */
@@ -264,6 +272,11 @@ function startRename(id: string, nameEl: HTMLElement) {
   input.focus();
   input.select();
   let done = false;
+  // a hidden sidebar (Ctrl+Shift+B, the collapsed rail) cannot take the focus: no blur would ever end this edit and
+  // `editing` would freeze the workspace list for good (found in Run 26 by Ctrl+Alt+Shift+R with the sidebar hidden)
+  if (document.activeElement !== input) {
+    queueMicrotask(() => finish(false));
+  }
   const finish = (save: boolean) => {
     if (done) return;
     done = true;
