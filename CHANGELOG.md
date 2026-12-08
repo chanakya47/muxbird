@@ -3,6 +3,13 @@
 All notable changes to Muxbird are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.11.1] — Bug fixes
+
+### Fixed
+- After updating from 1.10, the window showed two title bars (two sets of minimise, maximise and close buttons, and
+  the title twice): Muxbird restored the old Windows frame from its saved window position. The frame is no longer
+  saved or restored.
+
 ## [1.11.0] — UI refresh
 
 ### Changed

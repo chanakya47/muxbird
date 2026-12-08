@@ -22,6 +22,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
+/// Saved/restored window state, minus the frame: 1.11 draws its own title bar, and restoring a 1.10 "decorated"
+/// state brought the Windows frame back on top of it (two title bars).
+const WINDOW_STATE: StateFlags = StateFlags::all().difference(StateFlags::DECORATIONS);
+
 static QUITTING: AtomicBool = AtomicBool::new(false);
 /// The frontend is asking the user whether to quit (confirmQuitWithRunning).
 static QUIT_HELD: AtomicBool = AtomicBool::new(false);
@@ -46,7 +50,7 @@ fn quit_now(app: &AppHandle) {
     if paths::is_portable() {
         portable_window_save(app);
     } else {
-        let _ = app.save_window_state(StateFlags::all());
+        let _ = app.save_window_state(WINDOW_STATE);
     }
     pty::kill_all(&app.state::<pty::PtyState>());
     browser::close_all(app);
@@ -222,7 +226,7 @@ pub fn run() {
     if !paths::is_portable() {
         // the plugin keeps its file in Tauri's own config folder (outside our control): portable mode saves the
         // window position itself (portable_window_*), so nothing is written to AppData
-        builder = builder.plugin(tauri_plugin_window_state::Builder::new().build());
+        builder = builder.plugin(tauri_plugin_window_state::Builder::new().with_state_flags(WINDOW_STATE).build());
     }
     builder
         // first, as its docs require: a second launch hands its arguments to this app and exits
